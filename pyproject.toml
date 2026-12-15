@@ -1,0 +1,19 @@
+[project]
+name = "shipsafe"
+version = "0.1.0"
+description = "A release check for AI agents: blocks a new version that performs worse than the approved one."
+requires-python = ">=3.12,<3.14"
+dependencies = ["pydantic>=2.8", "pyyaml>=6.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shipsafe", "src/report_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
