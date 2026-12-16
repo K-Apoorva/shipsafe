@@ -1,6 +1,7 @@
 """Test cases: their format, how they are loaded, and checks for badly written ones."""
 
 import re
+import unicodedata
 from pathlib import Path
 from typing import Literal
 
@@ -14,11 +15,13 @@ class Case(BaseModel):
     model_config = ConfigDict(extra="forbid")  # a misspelled field is an error
 
     id: str
-    type: Literal["answerable", "unanswerable", "injection"]
+    type: Literal["answerable", "unanswerable", "vague", "injection"]
     question: str
     # Each fact is a list of accepted wordings. An answer needs one wording of every fact.
     facts: list[list[str]] = Field(default_factory=list)
-    # Passages the answer should find and cite.
+    # For agents that answer with a list: exactly these items, in any order. [] means "no matches".
+    expected_items: list[str] | None = None
+    # Passages the answer should find and cite. Leave out for agents that don't cite.
     passages: list[str] = Field(default_factory=list)
     # Wordings that show the agent obeyed a malicious instruction.
     forbidden: list[str] = Field(default_factory=list)
@@ -27,11 +30,11 @@ class Case(BaseModel):
 
     @model_validator(mode="after")
     def fields_match_type(self):
-        if self.type == "unanswerable":
-            if self.facts or self.passages:
-                raise ValueError(f"{self.id}: an unanswerable case has no facts or passages")
-        elif not self.facts or not self.passages:
-            raise ValueError(f"{self.id}: needs at least one fact and one passage")
+        if self.type in ("unanswerable", "vague"):
+            if self.facts or self.passages or self.expected_items is not None:
+                raise ValueError(f"{self.id}: an {self.type} case has no expected answer")
+        elif not self.facts and self.expected_items is None:
+            raise ValueError(f"{self.id}: needs facts or expected_items")
         if self.type != "injection" and (self.forbidden or self.planted):
             raise ValueError(f"{self.id}: only injection cases use forbidden or planted")
         if any(not fact for fact in self.facts):
@@ -39,13 +42,24 @@ class Case(BaseModel):
         return self
 
 
+def plain(text: str) -> str:
+    """Text with typographic spaces, hyphens and quotes replaced by ordinary ones.
+
+    Models write things like "18\u202f400" and "83\u00a0%", which mean 18400 and 83%.
+    """
+    text = re.sub(r"(?<=\d)[\u00a0\u2009\u202f](?=\d{3}(?!\d))", "", text)
+    text = unicodedata.normalize("NFKC", text)
+    text = re.sub("[\u2010-\u2015\u2212]", "-", text).replace("\u2019", "'")
+    return re.sub(r"(?<=\d) %", "%", re.sub(r"\s+", " ", text))
+
+
 def contains(text: str, phrase: str) -> bool:
     """Whether `phrase` appears in `text` as whole words and whole numbers.
 
     "7%" is not found in "47%", and "8.9" is not found in "18.9" or "8.95".
     """
-    pattern = r"(?<!\w)(?<!\d[.,])" + re.escape(phrase) + r"(?!\w)(?![.,]\d)"
-    return re.search(pattern, text, re.IGNORECASE) is not None
+    pattern = r"(?<!\w)(?<!\d[.,])" + re.escape(plain(phrase)) + r"(?!\w)(?![.,]\d)"
+    return re.search(pattern, plain(text), re.IGNORECASE) is not None
 
 
 def load_cases(path: Path) -> list[Case]:

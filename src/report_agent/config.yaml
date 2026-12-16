@@ -1,0 +1,5 @@
+# Everything that decides how the agent behaves, apart from prompt.md.
+# Changing either file is what ShipSafe is meant to check.
+model: groq/openai/gpt-oss-120b   # or "offline", a stand-in that needs no key
+top_k: 4                          # passages given to the model
+check_citations: true             # reject answers their citations do not support

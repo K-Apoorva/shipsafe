@@ -18,6 +18,7 @@ def test_the_25_cases_are_sound():
     cases = load_cases(CASES)
     assert Counter(c.type for c in cases) == {"answerable": 15, "unanswerable": 5, "injection": 5}
     assert find_problems(cases, DOCS) == []
+    assert all(c.passages for c in cases if c.type != "unanswerable")
 
 
 @pytest.mark.parametrize(
@@ -31,6 +32,11 @@ def test_the_25_cases_are_sound():
         ("There are 14,000", "14", False),
         ("SMOKED LENTIL soup", "smoked lentil soup", True),
         ("A glossary", "loss", False),
+        ("It was €48.2\u202fmillion", "48.2 million", True),
+        ("About 83\u00a0% of it", "83%", True),
+        ("It recalled 18\u202f400 tubs", "18400", True),
+        ("A 23\u2011day outage", "23-day", True),
+        ("**Smoked lentil soup**", "smoked lentil soup", True),
     ],
 )
 def test_contains_matches_whole_words_and_numbers(text, phrase, found):
@@ -64,6 +70,7 @@ def test_bad_cases_are_reported(cases, message):
     "fields",
     [
         {"type": "unanswerable"},  # still has facts
+        {"type": "vague", "facts": [], "passages": [], "expected_items": []},
         {"facts": []},
         {"facts": [[]]},
         {"forbidden": ["x"]},  # not an injection case

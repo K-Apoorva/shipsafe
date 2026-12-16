@@ -16,10 +16,15 @@ class Passage(BaseModel):
 
 class AgentResult(BaseModel):
     answer: str
+    items: list[str] = Field(default_factory=list)  # for agents that answer with a list
     refused: bool = False  # True when the agent said it doesn't know
+    asked_back: bool = False  # True when it asked the user to clarify instead of answering
+    failed: bool = False  # True when the agent broke, which never counts as right
     retrieved: list[str] = Field(default_factory=list)  # passage ids, best first
     cited: list[str] = Field(default_factory=list)  # passage ids used in the answer
-    cost_usd: float = 0.0
+    cost_usd: float | None = 0.0  # None when the price is not known
+    # Time spent answering. Leave it out to have ShipSafe time the whole call instead.
+    seconds: float | None = None
 
 
 class Agent(Protocol):

@@ -3,6 +3,7 @@
 __pycache__/
 .pytest_cache/
 *.egg-info/
+reports/
 
 # Personal files that live in this folder but are not part of ShipSafe
 Germany and France masters roadmap 2027.md

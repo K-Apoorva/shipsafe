@@ -2,7 +2,7 @@
 
 ShipSafe tests AI agents before release. When a prompt, model or retrieval setting changes, it runs the agent against a fixed test set, compares the scores with an approved baseline, and blocks the release if the agent got worse.
 
-**Status:** in progress. Step 1 (documents and test cases) is built and waiting for review.
+**Status:** in progress. The agent, scoring and gate work with the real model, and the financial query agent is connected. Next: the baselines, then the API and GitHub Actions.
 
 ## Goal
 
@@ -63,11 +63,11 @@ Minimum scores and allowed drops will be set after measuring the first working v
 ## Done when
 
 - [ ] The approved version passes the gate.
-- [ ] A weakened prompt is blocked (needs a real model).
-- [ ] Retrieving too little context is blocked.
-- [ ] Turning off citation checks is blocked.
+- [x] A weakened prompt is blocked (a prompt that told the agent to guess; one that was only shorter did no harm, and passed).
+- [x] Retrieving too little context is blocked.
+- [x] Turning off citation checks is blocked (shown with a stand-in model that makes number mistakes).
 - [ ] A harmless change still passes.
-- [ ] Each failure report names the broken cases.
+- [x] Each failure report names the broken cases.
 
 ## Build order
 
@@ -79,7 +79,7 @@ Minimum scores and allowed drops will be set after measuring the first working v
 
 ## Needed from Apoorva
 
-- [ ] A Groq API key, stored in a local `.env` file that is never committed
+- [x] A Groq API key, stored in a local `.env` file that is never committed
 - [ ] A review of all 25 test cases
 
 ## After the PoC
