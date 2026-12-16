@@ -2,7 +2,7 @@
 
 ShipSafe tests AI agents before release. When a prompt, model or retrieval setting changes, it runs the agent against a fixed test set, compares the scores with an approved baseline, and blocks the release if the agent got worse.
 
-**Status:** in progress. The agent, scoring and gate work with the real model, and the financial query agent is connected. Next: the baselines, then the API and GitHub Actions.
+**Status:** built, apart from the full baseline and the first gated pull request. See [PROJECT.md](PROJECT.md) for progress and the roadmap.
 
 ## Goal
 

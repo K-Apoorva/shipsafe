@@ -2,7 +2,7 @@
 
 A release check for AI agents. Connect an agent, give it test cases, and ShipSafe will block any new version that performs worse than the approved one.
 
-**Status:** in progress. The gate has been shown to block a harmful prompt with a real model. The first full baseline is being measured. See [POC.md](POC.md) for the plan.
+**Status:** in progress. The gate has been shown to block a harmful prompt with a real model. The first full baseline is being measured. See [PROJECT.md](PROJECT.md) for what is done and the roadmap.
 
 ## Try it without a key
 
