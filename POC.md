@@ -86,7 +86,7 @@ Minimum scores and allowed drops will be set after measuring the first working v
 
 1. Real company filings and Qdrant
 2. MLflow for prompt and experiment versions
-3. Tracing and dashboards with Langfuse and Grafana
+3. Tracing and live monitoring with Langfuse and Grafana (the dashboard of test runs is done: `shipsafe dashboard`)
 4. Docker deployment with canary releases and automatic rollback
 5. Failed live requests become new test cases
 6. A second agent, such as the financial query agent, to prove the gate is reusable

@@ -1,6 +1,7 @@
 """The `shipsafe` command."""
 
 import sys
+import webbrowser
 from itertools import groupby
 from pathlib import Path
 from typing import Annotated
@@ -9,6 +10,7 @@ import typer
 from dotenv import load_dotenv
 
 from shipsafe.cases import load_cases
+from shipsafe.dashboard import Entry, load_history, record, render
 from shipsafe.evaluate import Settings, evaluate_settings, load_settings
 from shipsafe.gate import NotComparable, below_minimum, judge
 from shipsafe.scoring import CaseReport, Report, fingerprint
@@ -62,6 +64,7 @@ def show_report(report: Report) -> None:
 
 ConfigOption = Annotated[Path, typer.Option("--config", help="Which agent and cases to test.")]
 RepeatsOption = Annotated[int | None, typer.Option("--repeats", min=1, help="Runs of each case.")]
+NoteOption = Annotated[str, typer.Option("--note", help="What changed, such as 'shorter prompt'. Shown on the dashboard.")]
 ReportOption = Annotated[
     Path | None,
     typer.Option("--report", help="Where the full report is kept.", show_default="reports/latest.json beside the config"),
@@ -120,10 +123,13 @@ def eval_command(
     report: ReportOption = None,
     resume: ResumeOption = False,
     only: Annotated[str | None, typer.Option(help="Run only the cases whose id starts with this.")] = None,
+    note: NoteOption = "",
 ) -> None:
     """Run the agent on every test case and show its scores."""
     report = report or config.parent / REPORT
-    show_report(run_evaluation(read_settings(config), config, repeats, report, resume, only))
+    measured = run_evaluation(read_settings(config), config, repeats, report, resume, only)
+    record(report.parent, Entry(report=measured, note=note))
+    show_report(measured)
     typer.echo(f"\nFull report: {report}")
 
 
@@ -150,6 +156,7 @@ def gate(
     repeats: RepeatsOption = None,
     report: ReportOption = None,
     resume: ResumeOption = False,
+    note: NoteOption = "",
 ) -> None:
     """Run the agent and block the release if it is worse than the baseline.
 
@@ -164,7 +171,9 @@ def gate(
     try:
         verdict = judge(measured, baseline, settings.gate)
     except NotComparable as e:
+        record(report.parent, Entry(report=measured, note=note))
         raise stop(f"{e} Run `shipsafe eval`, then `shipsafe approve`.")
+    record(report.parent, Entry(report=measured, note=note, verdict=verdict))
 
     typer.echo(f"\n{'':<24}{'baseline':>8}{'now':>8}")
     for name, value in measured.scores.items():
@@ -186,3 +195,27 @@ def gate(
     for reason in verdict.reasons:
         typer.echo(f"  - {reason.replace('_', ' ')}")
     raise typer.Exit(1)
+
+
+@app.command()
+def dashboard(
+    config: ConfigOption = CONFIG,
+    report: ReportOption = None,
+    show: Annotated[bool, typer.Option("--open", help="Open the page in your browser.")] = False,
+) -> None:
+    """Make a web page of every finished run, with the scores over time and the cases that failed."""
+    folder = (report or config.parent / REPORT).parent
+    settings = read_settings(config)
+    baseline = None
+    if settings.baseline.exists():
+        baseline = read_report(settings.baseline, "")
+    try:
+        page = render(settings, fingerprint(load_cases(settings.cases)), baseline, load_history(folder))
+    except ValueError as e:
+        raise stop(str(e))
+    out = folder / "dashboard.html"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(page, encoding="utf-8")
+    typer.echo(f"Dashboard: {out}")
+    if show:
+        webbrowser.open(out.resolve().as_uri())

@@ -26,7 +26,15 @@ uv run shipsafe gate      # after a change: run again and compare
 
 To change how the agent behaves, edit `prompt.md` or `config.yaml` in `src/report_agent/`.
 
-### On pull requests
+## See the history
+
+```
+uv run shipsafe dashboard --open
+```
+
+This makes one web page, `reports/dashboard.html`, with each score over time, the limit that would block a release, the cases the latest run got wrong, and every finished run. Add `--note "shorter prompt"` to `eval` or `gate` to record what you changed.
+
+## On pull requests
 
 `.github/workflows/gate.yml` runs the gate on each pull request that changes the agent. It needs a repository secret named `GROQ_API_KEY`, and an approved baseline in `baselines/`.
 
@@ -67,5 +75,6 @@ uv run pytest
 | `src/shipsafe/scoring.py` | What each score means |
 | `src/report_agent/` | The sample agent, its documents and its test cases, about three made-up companies |
 | `src/shipsafe/gate.py` | The rules for blocking a release |
+| `src/shipsafe/dashboard.py` | Keeps finished runs and makes the web page |
 | `shipsafe.yaml` | Which agent and test cases to run, and the limits |
 | `docs/test-case-review.md` | Every test case beside its evidence, for review |
