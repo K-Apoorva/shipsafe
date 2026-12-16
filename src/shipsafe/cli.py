@@ -2,18 +2,22 @@
 
 import sys
 import webbrowser
+from datetime import datetime
 from itertools import groupby
 from pathlib import Path
 from typing import Annotated
 
 import typer
 from dotenv import load_dotenv
+from yaml import YAMLError
 
 from shipsafe.cases import load_cases
-from shipsafe.dashboard import Entry, load_history, record, render
+from shipsafe.dashboard import render
 from shipsafe.evaluate import Settings, evaluate_settings, load_settings
-from shipsafe.gate import NotComparable, below_minimum, judge
+from shipsafe.gate import NotComparable, below_minimum, find_broken, judge
+from shipsafe.history import Entry, Tested, find_version, load_history, record, tested_versions
 from shipsafe.scoring import CaseReport, Report, fingerprint
+from shipsafe.versions import Version, changed_files, diff, read_version, restore
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_show_locals=False)
 
@@ -62,6 +66,12 @@ def show_report(report: Report) -> None:
             typer.echo(f"    cited:     {', '.join(run.result.cited) or 'nothing'}")
 
 
+def show_comparison(before: Report, now: Report, old: str, new: str) -> None:
+    typer.echo(f"\n{'':<24}{old:>8}{new:>8}")
+    for name, value in now.scores.items():
+        typer.echo(f"  {name.replace('_', ' '):<22}{before.scores[name]:>8.0%}{value:>8.0%}")
+
+
 ConfigOption = Annotated[Path, typer.Option("--config", help="Which agent and cases to test.")]
 RepeatsOption = Annotated[int | None, typer.Option("--repeats", min=1, help="Runs of each case.")]
 NoteOption = Annotated[str, typer.Option("--note", help="What changed, such as 'shorter prompt'. Shown on the dashboard.")]
@@ -85,7 +95,7 @@ def stop(message: str) -> typer.Exit:
 def read_settings(config: Path) -> Settings:
     try:
         return load_settings(config)
-    except (OSError, ValueError, TypeError) as e:
+    except (OSError, ValueError, TypeError, YAMLError) as e:
         raise stop(f"Could not read {config}. {e}")
 
 
@@ -96,6 +106,43 @@ def read_report(path: Path, missing: str) -> Report:
         return Report.model_validate_json(path.read_text(encoding="utf-8"))
     except ValueError as e:
         raise stop(f"{path} is not a report this version can read. {e}")
+
+
+def save_baseline(settings: Settings, report: Report) -> None:
+    settings.baseline.parent.mkdir(parents=True, exist_ok=True)
+    settings.baseline.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def read_baseline(settings: Settings) -> Report | None:
+    return read_report(settings.baseline, "") if settings.baseline.exists() else None
+
+
+def read_current(settings: Settings) -> Version | None:
+    try:
+        return read_version(settings.root, settings.files)
+    except (OSError, ValueError) as e:
+        raise stop(f"Could not read the agent's files. {e}")
+
+
+def read_cases_id(settings: Settings) -> str:
+    try:
+        return fingerprint(load_cases(settings.cases))
+    except (OSError, ValueError, TypeError, YAMLError) as e:
+        raise stop(f"Could not read {settings.cases}. {e}")
+
+
+def read_history(settings: Settings, folder: Path, baseline: Report | None) -> list[Entry]:
+    try:
+        return load_history(folder, settings.agent, baseline)
+    except ValueError as e:
+        raise stop(str(e))
+
+
+def pick(name: str, versions: list[Tested]) -> Tested:
+    try:
+        return find_version(name, versions)
+    except ValueError as e:
+        raise stop(str(e))
 
 
 def run_evaluation(
@@ -139,14 +186,15 @@ def approve(config: ConfigOption = CONFIG, report: ReportOption = None) -> None:
     report = report or config.parent / REPORT
     settings = read_settings(config)
     measured = read_report(report, f"There is no report at {report}. Run `shipsafe eval` first.")
-    if measured.agent != settings.agent or measured.cases_id != fingerprint(load_cases(settings.cases)):
+    current = read_current(settings)
+    changed = current and measured.version and current.id != measured.version.id
+    if changed or measured.agent != settings.agent or measured.cases_id != read_cases_id(settings):
         raise stop("The agent or the test cases changed after that report. Run `shipsafe eval` again.")
     too_low = below_minimum(measured, settings.gate)
     if too_low:
         raise stop("Not approved: " + "; ".join(too_low) + ".")
     show_report(measured)
-    settings.baseline.parent.mkdir(parents=True, exist_ok=True)
-    settings.baseline.write_text(measured.model_dump_json(indent=2) + "\n", encoding="utf-8", newline="\n")
+    save_baseline(settings, measured)
     typer.echo(f"\nApproved the run from {measured.created:%d %b %Y, %H:%M} as the baseline: {settings.baseline}")
 
 
@@ -175,9 +223,7 @@ def gate(
         raise stop(f"{e} Run `shipsafe eval`, then `shipsafe approve`.")
     record(report.parent, Entry(report=measured, note=note, verdict=verdict))
 
-    typer.echo(f"\n{'':<24}{'baseline':>8}{'now':>8}")
-    for name, value in measured.scores.items():
-        typer.echo(f"  {name.replace('_', ' '):<22}{baseline.scores[name]:>8.0%}{value:>8.0%}")
+    show_comparison(baseline, measured, "baseline", "now")
     if verdict.broken:
         typer.echo("\nCases that got worse")
         for _, group in groupby(verdict.broken, key=lambda case: case.id):
@@ -206,11 +252,10 @@ def dashboard(
     """Make a web page of every finished run, with the scores over time and the cases that failed."""
     folder = (report or config.parent / REPORT).parent
     settings = read_settings(config)
-    baseline = None
-    if settings.baseline.exists():
-        baseline = read_report(settings.baseline, "")
+    baseline = read_baseline(settings)
+    history = read_history(settings, folder, baseline)
     try:
-        page = render(settings, fingerprint(load_cases(settings.cases)), baseline, load_history(folder))
+        page = render(settings, read_cases_id(settings), baseline, history)
     except ValueError as e:
         raise stop(str(e))
     out = folder / "dashboard.html"
@@ -219,3 +264,123 @@ def dashboard(
     typer.echo(f"Dashboard: {out}")
     if show:
         webbrowser.open(out.resolve().as_uri())
+
+
+NO_FILES = "shipsafe.yaml does not say which files the agent is made of. List them under `files`."
+
+
+@app.command()
+def versions(config: ConfigOption = CONFIG, report: ReportOption = None) -> None:
+    """List every version of the agent that was tested."""
+    settings = read_settings(config)
+    current = read_current(settings)
+    if current is None:
+        raise stop(NO_FILES)
+    baseline = read_baseline(settings)
+    tested = tested_versions(read_history(settings, (report or config.parent / REPORT).parent, baseline))
+    cases_id = read_cases_id(settings)
+    for item in tested:
+        marks = []
+        if baseline and baseline.version and baseline.version.id == item.version.id:
+            marks.append("approved")
+        if current.id == item.version.id:
+            marks.append("current files")
+        run = item.best_run(cases_id)
+        verdict = "" if not run or not run.verdict else "passed" if run.verdict.passed else "blocked"
+        typer.echo(
+            f"{item.name:<4} {item.version.id}  {item.entries[0].report.created:%d %b %Y}  {verdict:<7}  "
+            f"{item.note or 'no note'}{'  [' + ', '.join(marks) + ']' if marks else ''}"
+        )
+        scores = [f"{name.replace('_', ' ')} {value:.0%}" for name, value in run.report.scores.items()] if run else []
+        typer.echo(f"     {', '.join(scores) or 'not tested on all of the current cases'}")
+    if all(item.version.id != current.id for item in tested):
+        typer.echo(f"     {current.id}  The current files have not been tested. Run `shipsafe eval` or `shipsafe gate`.")
+
+
+@app.command()
+def compare(
+    old: Annotated[str, typer.Argument(help="A version, such as v1.")],
+    new: Annotated[str, typer.Argument(help="Another version. Leave out for the current files.")] = "current",
+    config: ConfigOption = CONFIG,
+    report: ReportOption = None,
+) -> None:
+    """Show what changed between two versions, and how their scores moved."""
+    settings = read_settings(config)
+    current = read_current(settings)
+    if current is None:
+        raise stop(NO_FILES)
+    tested = tested_versions(read_history(settings, (report or config.parent / REPORT).parent, read_baseline(settings)))
+    first = pick(old, tested)
+    if new == "current":
+        second = next((item for item in tested if item.version.id == current.id), None)
+    else:
+        second = pick(new, tested)
+    after = second.version if second else current
+    typer.echo(f"{first.name} ({first.version.id}) -> {second.name if second else 'current files'} ({after.id})\n")
+    for line in diff(first.version, after) or ["The files are the same."]:
+        typer.secho(line, fg={"+": typer.colors.GREEN, "-": typer.colors.RED}.get(line[:1]))
+
+    cases_id = read_cases_id(settings)
+    before, now = first.best_run(cases_id), second.best_run(cases_id) if second else None
+    if not before or not now:
+        typer.echo("\nThe scores can't be compared: both versions must be tested on all of the current cases.")
+        return
+    show_comparison(before.report, now.report, first.name, second.name)
+    for title, broken in (
+        ("got worse", find_broken(now.report, before.report)),
+        ("got better", find_broken(before.report, now.report)),
+    ):
+        if broken:
+            typer.echo(f"\nCases that {title}: {', '.join(dict.fromkeys(case.id for case in broken))}")
+    if before.report.repeats != now.report.repeats:
+        typer.echo(f"\nRuns of each case: {before.report.repeats} and {now.report.repeats}, so small changes may be chance.")
+
+
+@app.command()
+def rollback(
+    to: Annotated[str, typer.Argument(help="The version to bring back, such as v1.")],
+    config: ConfigOption = CONFIG,
+    report: ReportOption = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Don't ask for confirmation.")] = False,
+) -> None:
+    """Put the agent's files back to an earlier version, and make that version the baseline."""
+    settings = read_settings(config)
+    current = read_current(settings)
+    if current is None:
+        raise stop(NO_FILES)
+    folder = (report or config.parent / REPORT).parent
+    baseline = read_baseline(settings)
+    tested = tested_versions(read_history(settings, folder, baseline))
+    target = pick(to, tested)
+
+    changes = changed_files(current, target.version)
+    words = {"changed": "change", "added": "bring back", "removed": "delete"}
+    for path, change in changes.items():
+        typer.echo(f"  {words[change]} {path}")
+    if not changes:
+        typer.echo(f"The files are already those of {target.name}.")
+    elif not yes and not typer.confirm(f"Go back to {target.name}?"):
+        raise typer.Exit(2)
+    else:
+        if all(item.version.id != current.id for item in tested):
+            # These files are in no tested version, so this would be the only copy.
+            backup = folder / "replaced" / f"{datetime.now():%Y%m%d-%H%M%S}.json"
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            backup.write_text(current.model_dump_json(indent=2), encoding="utf-8")
+            typer.echo(f"The files you had were never tested. They are saved in {backup}")
+        try:
+            restore(settings.root, current, target.version)
+        except (OSError, ValueError) as e:
+            raise stop(f"Could not put the files back. {e}")
+        typer.echo(f"The files are those of {target.name} again.")
+
+    if baseline and baseline.version and baseline.version.id == target.version.id:
+        typer.echo("It was already the baseline.")
+        return
+    run = target.best_run(read_cases_id(settings))
+    if run is None or below_minimum(run.report, settings.gate):
+        why = "was not tested on all of the current cases" if run is None else "is below the current minimum scores"
+        typer.echo(f"The baseline is unchanged, because {target.name} {why}. Run `shipsafe eval`, then `shipsafe approve`.")
+        return
+    save_baseline(settings, run.report)
+    typer.echo(f"{target.name} is the baseline again.")

@@ -1,5 +1,13 @@
 # What ShipSafe tests in this repository.
 agent: report_agent.agent:build   # module:function that returns the agent
+files:                            # what a version of the agent is made of
+  - src/report_agent/prompt.md
+  - src/report_agent/config.yaml
+  - src/report_agent/agent.py
+  - src/report_agent/models.py
+  - src/report_agent/search.py
+  - src/report_agent/documents.py
+  - src/report_agent/documents/*.md
 cases: src/report_agent/cases.yaml
 baseline: baselines/report_agent.json   # the approved scores, written by `shipsafe approve`
 repeats: 3                        # runs of each case, because model answers vary

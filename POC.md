@@ -85,7 +85,7 @@ Minimum scores and allowed drops will be set after measuring the first working v
 ## After the PoC
 
 1. Real company filings and Qdrant
-2. MLflow for prompt and experiment versions
+2. Prompt and agent versions (done with `shipsafe versions`, `compare` and `rollback`, without MLflow)
 3. Tracing and live monitoring with Langfuse and Grafana (the dashboard of test runs is done: `shipsafe dashboard`)
 4. Docker deployment with canary releases and automatic rollback
 5. Failed live requests become new test cases

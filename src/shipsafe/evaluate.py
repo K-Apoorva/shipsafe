@@ -13,6 +13,7 @@ from shipsafe.adapter import Agent
 from shipsafe.cases import Case, load_cases
 from shipsafe.gate import Limits
 from shipsafe.scoring import CaseReport, Report, Run, Unfinished, compare_items, fingerprint, score, summarise
+from shipsafe.versions import read_version
 
 
 class Settings(BaseModel):
@@ -21,6 +22,8 @@ class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     agent: str  # module:function
+    files: list[str] = Field(default_factory=list)  # what the agent is made of, such as src/agent/*.py
+    root: Path = Path()  # the folder `files` start from
     cases: Path
     baseline: Path  # the approved scores
     repeats: int = Field(default=3, ge=1)
@@ -31,6 +34,7 @@ def load_settings(path: Path) -> Settings:
     settings = Settings(**yaml.safe_load(path.read_text(encoding="utf-8")))
     settings.cases = path.parent / settings.cases
     settings.baseline = path.parent / settings.baseline
+    settings.root = path.parent / settings.root
     return settings
 
 
@@ -87,12 +91,18 @@ def evaluate_settings(
     cases = [case for case in load_cases(settings.cases) if case.id.startswith(only or "")]
     if not cases:
         raise ValueError(f"no case id starts with '{only}'" if only else "there are no test cases")
-    progress = Unfinished(agent=settings.agent, cases_id=fingerprint(cases), repeats=settings.repeats, cases=[])
+    version = read_version(settings.root, settings.files)
+    progress = Unfinished(
+        agent=settings.agent, cases_id=fingerprint(cases), repeats=settings.repeats, version=version, cases=[]
+    )
     if resume:
         if not saved.exists():
             raise ValueError("there is no unfinished run to resume")
         earlier = Unfinished.model_validate_json(saved.read_text(encoding="utf-8"))
-        if earlier.model_copy(update={"cases": []}) != progress:
+        if version and earlier.version and version.id != earlier.version.id:
+            raise ValueError("the agent has changed since the unfinished run")
+        # The same version can be at another commit by now.
+        if earlier.model_copy(update={"cases": [], "version": version}) != progress:
             raise ValueError("the unfinished run used another agent, other cases or another number of repeats")
         progress = earlier
 
@@ -106,5 +116,6 @@ def evaluate_settings(
 
     agent = load_agent(settings.agent, folder)
     report = evaluate(agent, settings.agent, cases, settings.repeats, save, done)
+    report.version = version
     saved.unlink(missing_ok=True)
     return report

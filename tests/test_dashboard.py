@@ -8,9 +8,10 @@ from report_agent.agent import Config
 from report_agent.documents import CASES
 from shipsafe.adapter import AgentResult
 from shipsafe.cli import app
-from shipsafe.dashboard import Entry, load_history, lowest_allowed, record, render, round_up
+from shipsafe.dashboard import lowest_allowed, render, round_up
 from shipsafe.evaluate import Settings
 from shipsafe.gate import Limits, Verdict
+from shipsafe.history import Entry, load_history, record
 from shipsafe.scoring import CaseReport, Run, summarise
 
 SETTINGS = Settings(agent="a:b", cases="c", baseline="b", gate=Limits(minimum={"correctness": 0.5}, max_drop=0.1, max_times_cost=2))
@@ -26,11 +27,12 @@ def report(right=True, answer="fine", cost=0.001, agent="a:b", days=0):
 
 def test_blocked_run_shows_reasons_and_failed_cases():
     verdict = Verdict(reasons=["correctness is 0%"], broken=[])
-    page = render(SETTINGS, "id", report(), [Entry(report=report(False, "bad answer", days=1), note="new prompt", verdict=verdict)])
+    blocked = Entry(report=report(False, "bad answer", days=1), note="new prompt", verdict=verdict)
+    page = render(SETTINGS, "id", report(), [Entry(report=report()), blocked])
     for text in ("Blocked", "correctness is 0%", "bad answer", "new prompt", "right in 0 of 1", "Blocked below 90%"):
         assert text in page
     assert "Blocked above $0.00200" in page
-    assert "Scores over 2 runs" in page  # the baseline is added
+    assert "Scores over 2 runs" in page
 
 
 def test_text_from_the_agent_cannot_run_as_code():
@@ -64,10 +66,12 @@ def test_round_up(value, top):
 def test_history_round_trip(tmp_path):
     entry = Entry(report=report(), note="n", verdict=Verdict(reasons=[], broken=[]))
     record(tmp_path, entry)
-    assert load_history(tmp_path) == [entry]
+    assert load_history(tmp_path, "a:b", None) == [entry]
+    assert load_history(tmp_path, "other:b", None) == []
+    assert len(load_history(tmp_path, "a:b", report(days=1))) == 2  # a baseline from another computer
     (tmp_path / "history" / "bad.json").write_text("{}")
     with pytest.raises(ValueError, match="bad.json"):
-        load_history(tmp_path)
+        load_history(tmp_path, "a:b", None)
 
 
 def test_the_command(tmp_path, monkeypatch):

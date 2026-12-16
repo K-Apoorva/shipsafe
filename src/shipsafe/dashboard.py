@@ -1,43 +1,18 @@
-"""Keeps every finished run, and turns them into one web page."""
+"""Turns the finished runs into one web page."""
 
 import math
-from pathlib import Path
 
 from jinja2 import Environment, PackageLoader
-from pydantic import BaseModel
 
 from shipsafe.evaluate import Settings
-from shipsafe.gate import Verdict
+from shipsafe.history import Entry, tested_versions
 from shipsafe.scoring import SCORES, CaseReport, Report
+from shipsafe.versions import changed_files, diff
 
 # Charts show this many of the latest runs. The table shows all of them.
 CHARTED = 20
 # Where the plot sits inside a chart, in SVG units.
 LEFT, RIGHT, TOP, BOTTOM = 46, 308, 12, 108
-
-
-class Entry(BaseModel):
-    """One finished run."""
-
-    report: Report
-    note: str = ""  # what the user said had changed
-    verdict: Verdict | None = None  # only `gate` gives one
-
-
-def record(folder: Path, entry: Entry) -> None:
-    path = folder / "history" / f"{entry.report.created:%Y%m%d-%H%M%S-%f}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(entry.model_dump_json(), encoding="utf-8")
-
-
-def load_history(folder: Path) -> list[Entry]:
-    entries = []
-    for path in (folder / "history").glob("*.json"):
-        try:
-            entries.append(Entry.model_validate_json(path.read_text(encoding="utf-8")))
-        except ValueError as e:
-            raise ValueError(f"{path} is not a run this version can read. {e}") from e
-    return entries
 
 
 def percent(value: float) -> str:
@@ -143,11 +118,8 @@ def render(settings: Settings, cases_id: str, baseline: Report | None, history: 
         baseline = None
     entries = [entry for entry in history if comparable(entry.report)]
     hidden = len(history) - len(entries)
-    if baseline and all(entry.report.created != baseline.created for entry in entries):
-        entries.append(Entry(report=baseline))  # it may come from another computer
     if not entries:
         raise ValueError("There are no finished runs of this agent and these test cases. Run `shipsafe eval` first.")
-    entries.sort(key=lambda entry: entry.report.created)
 
     latest, charted = entries[-1], entries[-CHARTED:]
     names = [name for name in SCORES if name in latest.report.scores]
@@ -172,6 +144,10 @@ def render(settings: Settings, cases_id: str, baseline: Report | None, history: 
         chart("Median time", "How long does a typical answer take?", charted, lambda r: r.median_seconds, seconds, slowest, baseline, False),
         chart("Cost per answer", "What does one answer cost on average?", charted, lambda r: r.cost_per_answer_usd, dollars, dearest, baseline, False),
     ]  # fmt: skip
+    # Numbered from the whole history, so that the numbers match `shipsafe versions`.
+    numbers = {tested.version.id: tested.name for tested in tested_versions(history)}
+    old, new = baseline and baseline.version, latest.report.version
+    changed = changed_files(old, new) if old and new else {}
     page = Environment(loader=PackageLoader("shipsafe", "."), autoescape=True, trim_blocks=True, lstrip_blocks=True)
     page.filters.update(label=label, percent=percent, seconds=seconds, dollars=dollars)
     return page.get_template("dashboard.html").render(
@@ -184,5 +160,8 @@ def render(settings: Settings, cases_id: str, baseline: Report | None, history: 
         names=names,
         entries=entries[::-1],
         hidden=hidden,
+        numbers=numbers,
+        changed=changed,
+        diff=diff(old, new) if changed else [],
         plot={"left": LEFT, "right": RIGHT, "top": TOP, "bottom": BOTTOM},
     )

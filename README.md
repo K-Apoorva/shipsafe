@@ -26,6 +26,18 @@ uv run shipsafe gate      # after a change: run again and compare
 
 To change how the agent behaves, edit `prompt.md` or `config.yaml` in `src/report_agent/`.
 
+## Versions
+
+Every run saves the files that the agent is made of, as listed under `files` in `shipsafe.yaml`. A version is a set of those files, so a changed prompt, model or setting is a new version.
+
+```
+uv run shipsafe versions          # every version tested, with its scores
+uv run shipsafe compare v1 v2     # what changed, and how the scores moved
+uv run shipsafe rollback v1       # put the files back, and make v1 the baseline
+```
+
+The numbers count the versions tested on your computer. The longer id, such as `9a979512`, is the same everywhere. Settings that come from environment variables are not part of a version.
+
 ## See the history
 
 ```
@@ -75,6 +87,8 @@ uv run pytest
 | `src/shipsafe/scoring.py` | What each score means |
 | `src/report_agent/` | The sample agent, its documents and its test cases, about three made-up companies |
 | `src/shipsafe/gate.py` | The rules for blocking a release |
-| `src/shipsafe/dashboard.py` | Keeps finished runs and makes the web page |
+| `src/shipsafe/versions.py` | What a version is, and how to bring one back |
+| `src/shipsafe/history.py` | Keeps finished runs |
+| `src/shipsafe/dashboard.py` | Makes the web page |
 | `shipsafe.yaml` | Which agent and test cases to run, and the limits |
 | `docs/test-case-review.md` | Every test case beside its evidence, for review |

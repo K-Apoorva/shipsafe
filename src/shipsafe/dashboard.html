@@ -50,6 +50,10 @@ th, td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--gri
 tr:last-child td { border-bottom: 0; }
 th { color: var(--muted); font-weight: 500; vertical-align: bottom; }
 td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; }
+pre { margin: 12px 0 0; overflow-x: auto; font-size: 13px; }
+pre span { display: inline-block; min-width: 100%; }
+.plus { background: #0aac2326; } .minus { background: #dc3c3d26; }
 .nowrap { white-space: nowrap; } .note { min-width: 130px; }
 </style>
 </head>
@@ -61,7 +65,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 {%- else %}<span class="icon bad" aria-hidden="true">✕</span>Blocked{% endif %}
 {% endmacro %}
 <h1>{{ agent }}</h1>
-<p class="muted">Latest run {{ latest.report.created.strftime("%d %b %Y, %H:%M") }}{% if latest.note %}: {{ latest.note }}{% endif %}.
+<p class="muted">{% if latest.report.version %}Version {{ numbers[latest.report.version.id] }} ({{ latest.report.version.id }}). {% endif %}Latest run {{ latest.report.created.strftime("%d %b %Y, %H:%M") }}{% if latest.note %}: {{ latest.note }}{% endif %}.
 {{ latest.report.cases | length }} cases, {{ latest.report.repeats }} {{ "run" if latest.report.repeats == 1 else "runs" }} of each.</p>
 
 <section class="status">
@@ -76,6 +80,13 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 <p>This run was only scored, not compared with a baseline. <code>shipsafe gate</code> does both.</p>
 {% endif %}
 </section>
+
+{% if changed %}
+<h2>What changed since the baseline</h2>
+<details class="case"><summary>{% for path, change in changed.items() %}{{ path }} {{ change }}{{ ", " if not loop.last }}{% endfor %}</summary>
+<pre>{% for line in diff %}<span{% if line[:1] == "+" %} class="plus"{% elif line[:1] == "-" %} class="minus"{% endif %}>{{ line }}</span>
+{% endfor %}</pre></details>
+{% endif %}
 
 <h2>Scores over {{ "the last " if charted < entries | length }}{{ charted }} {{ "run" if charted == 1 else "runs" }}</h2>
 <div class="charts">
@@ -118,10 +129,11 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
 
 <h2>All runs</h2>
 <div class="scroll"><table>
-<thead><tr><th>Run</th><th>What changed</th><th>Result</th>{% for n in names %}<th class="n">{{ n | label }}</th>{% endfor %}<th class="n">Median time</th><th class="n">Cost per answer</th><th class="n">Runs of each case</th></tr></thead>
+<thead><tr><th>Run</th><th>Version</th><th>What changed</th><th>Result</th>{% for n in names %}<th class="n">{{ n | label }}</th>{% endfor %}<th class="n">Median time</th><th class="n">Cost per answer</th><th class="n">Runs of each case</th></tr></thead>
 <tbody>
 {% for e in entries %}
 <tr><td class="nowrap">{{ e.report.created.strftime("%d %b %Y, %H:%M") }}{% if baseline and e.report.created == baseline.created %}<br><span class="muted">Baseline</span>{% endif %}</td>
+<td class="nowrap">{% if e.report.version %}{{ numbers[e.report.version.id] }} <span class="muted">{{ e.report.version.id }}</span>{% else %}–{% endif %}</td>
 <td class="note">{{ e.note or "–" }}</td><td class="nowrap">{{ result(e) }}</td>
 {% for n in names %}<td class="n">{{ e.report.scores[n] | percent }}</td>{% endfor %}
 <td class="n">{{ e.report.median_seconds | seconds }}</td><td class="n">{{ "unknown" if e.report.cost_per_answer_usd is none else e.report.cost_per_answer_usd | dollars }}</td><td class="n">{{ e.report.repeats }}</td></tr>

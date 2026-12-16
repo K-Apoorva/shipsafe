@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from shipsafe.adapter import AgentResult
 from shipsafe.cases import Case, contains
+from shipsafe.versions import Version
 
 # What each score asks. All run from 0 to 1, and higher is better.
 SCORES = {
@@ -46,11 +47,13 @@ class Unfinished(BaseModel):
     agent: str
     cases_id: str
     repeats: int
+    version: Version | None = None
     cases: list[CaseReport]
 
 
 class Report(BaseModel):
     agent: str
+    version: Version | None = None  # None if shipsafe.yaml does not list the agent's files
     created: datetime
     cases_id: str  # changes when any test case changes
     repeats: int
