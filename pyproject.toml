@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "A release check for AI agents: blocks a new version that performs worse than the approved one."
 requires-python = ">=3.12,<3.14"
 dependencies = [
+    "fastapi>=0.115",
     "langgraph>=1.0",
     "litellm>=1.83",
     "pydantic>=2.8",
@@ -11,10 +12,14 @@ dependencies = [
     "pyyaml>=6.0",
     "rank-bm25>=0.2.2",
     "typer>=0.12",
+    "uvicorn>=0.30",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8",
+]
 
 [project.scripts]
 shipsafe = "shipsafe.cli:app"

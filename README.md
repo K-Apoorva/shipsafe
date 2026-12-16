@@ -2,7 +2,7 @@
 
 A release check for AI agents. Connect an agent, give it test cases, and ShipSafe will block any new version that performs worse than the approved one.
 
-**Status:** in progress. The sample agent, its 25 test cases, the scoring and the gate are built. The first baseline has not been measured yet, and the gate does not run on pull requests yet. See [POC.md](POC.md) for the plan.
+**Status:** in progress. The gate has been shown to block a harmful prompt with a real model. The first full baseline is being measured. See [POC.md](POC.md) for the plan.
 
 ## Score the agent
 
@@ -25,6 +25,24 @@ uv run shipsafe gate      # after a change: run again and compare
 `gate` blocks the release if a score is below its minimum or has fallen too far below the baseline, and names the cases that got worse. The limits are in `shipsafe.yaml`. Its exit code is 0 if the version passed, 1 if it was blocked and 2 if it could not be checked.
 
 To change how the agent behaves, edit `prompt.md` or `config.yaml` in `src/report_agent/`.
+
+### On pull requests
+
+`.github/workflows/gate.yml` runs the gate on each pull request that changes the agent. It needs a repository secret named `GROQ_API_KEY`, and an approved baseline in `baselines/`.
+
+## Ask the sample agent
+
+```
+uv run uvicorn report_agent.api:app
+```
+
+Then open http://localhost:8000/docs, or:
+
+```
+curl -X POST localhost:8000/ask -H "Content-Type: application/json" -d '{"question": "Who supplies lidar sensors to Veltrane?"}'
+```
+
+The reply has the answer, whether it was known, and the passages it cites.
 
 ## Test another agent
 

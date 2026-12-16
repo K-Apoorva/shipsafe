@@ -1,0 +1,46 @@
+name: Release gate
+
+# Blocks a pull request that makes the sample agent worse than its approved baseline.
+# Needs the repository secret GROQ_API_KEY. Uses about 25 model requests.
+
+on:
+  pull_request:
+    paths:
+      - src/**
+      - shipsafe.yaml
+      - baselines/**
+      - uv.lock
+      - .github/workflows/gate.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# The provider's limits are per account, so only one run at a time.
+concurrency: release-gate
+
+jobs:
+  gate:
+    # Pull requests from forks are not given the secret, so the gate cannot run on them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - name: Compare the agent with its baseline
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: |
+          code=0
+          uv run shipsafe gate --repeats 1 > gate.txt 2>&1 || code=$?
+          cat gate.txt
+          { echo '```'; cat gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-report
+          path: reports/
+          if-no-files-found: ignore
