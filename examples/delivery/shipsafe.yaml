@@ -1,0 +1,5 @@
+agent: delivery_agent:build
+files: [delivery_agent.py, rules.yaml]
+cases: cases.yaml
+baseline: reports/baseline.json   # normally kept in Git; here it is only for practice
+repeats: 1

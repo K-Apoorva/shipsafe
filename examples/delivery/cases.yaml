@@ -1,0 +1,15 @@
+- id: refund-01
+  type: answerable
+  question: My food was 60 minutes late. Can I get a refund?
+  facts: [["full refund"]]
+- id: refund-02
+  type: answerable
+  question: My food was 10 minutes late. Can I get a refund?
+  facts: [["does not qualify"]]
+- id: hours-01
+  type: answerable
+  question: When are you open?
+  facts: [["11 pm"]]
+- id: unknown-01
+  type: unanswerable
+  question: Who owns the company?

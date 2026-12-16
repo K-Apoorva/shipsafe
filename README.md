@@ -4,6 +4,26 @@ A release check for AI agents. Connect an agent, give it test cases, and ShipSaf
 
 **Status:** in progress. The gate has been shown to block a harmful prompt with a real model. The first full baseline is being measured. See [POC.md](POC.md) for the plan.
 
+## Try it without a key
+
+`examples/delivery` has a small practice agent that answers food delivery questions with simple rules.
+
+```
+uv sync
+cd examples/delivery
+uv run shipsafe eval --note "First version"
+uv run shipsafe approve
+```
+
+Now change `refund_after_minutes` from 45 to 5 in `rules.yaml`, and see it blocked:
+
+```
+uv run shipsafe gate --note "Keep customers happy"
+uv run shipsafe compare v1 v2
+uv run shipsafe dashboard --open
+uv run shipsafe rollback v1
+```
+
 ## Score the agent
 
 Needs [uv](https://docs.astral.sh/uv/) and a Groq API key. Copy `.env.example` to `.env` and add the key, then:
