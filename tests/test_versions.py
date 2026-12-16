@@ -1,5 +1,7 @@
 """Versions, on a small agent that answers with whatever its prompt file says."""
 
+import os
+
 import pytest
 from typer.testing import CliRunner
 
@@ -101,9 +103,23 @@ def test_a_changed_agent_cannot_resume(project):
     agent = next(project.glob("parrot_*.py"))
     agent.write_text(AGENT.replace("return", "if question == 'B?': raise RuntimeError('down')\n        return"))
     assert shipsafe(project, "eval")[0] == 2
+    code, output = shipsafe(project, "eval")
+    assert code == 2 and "--resume to continue" in output  # the saved cases are not thrown away
     (project / "prompt.md").write_text("changed")
     code, output = shipsafe(project, "eval", "--resume")
     assert code == 2 and "agent has changed since" in output
+
+
+def test_an_unfinished_run_is_not_approved_as_the_one_before_it(project):
+    assert shipsafe(project, "eval")[0] == 0
+    unfinished = project / "reports" / "unfinished.json"
+    unfinished.write_text("{}")
+    later = (project / "reports" / "latest.json").stat().st_mtime + 5
+    os.utime(unfinished, (later, later))
+    code, output = shipsafe(project, "approve")
+    assert code == 2 and "did not finish" in output
+    assert shipsafe(project, "eval", "--restart")[0] == 0
+    assert shipsafe(project, "approve")[0] == 0
 
 
 def test_unknown_version_and_missing_files(project):

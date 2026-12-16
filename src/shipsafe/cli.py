@@ -82,6 +82,7 @@ ReportOption = Annotated[
 ResumeOption = Annotated[
     bool, typer.Option("--resume", help="Continue a run that stopped. Only if the agent has not changed since.")
 ]
+RestartOption = Annotated[bool, typer.Option("--restart", help="Discard a run that stopped, and start again.")]
 CONFIG = Path("shipsafe.yaml")
 REPORT = Path("reports/latest.json")  # in the config's folder, so agents do not share one
 
@@ -146,13 +147,15 @@ def pick(name: str, versions: list[Tested]) -> Tested:
 
 
 def run_evaluation(
-    settings: Settings, config: Path, repeats: int | None, out: Path, resume: bool, only: str | None = None
+    settings: Settings, config: Path, repeats: int | None, out: Path, resume: bool, restart: bool, only: str | None = None
 ) -> Report:
+    saved = out.with_name("unfinished.json")
+    if saved.exists() and not resume and not restart:
+        raise stop("An earlier run stopped before the end. Add --resume to continue it, or --restart to discard it.")
     load_dotenv(config.parent / ".env")
     if repeats:
         settings.repeats = repeats
     typer.echo(f"Testing {settings.agent}, {settings.repeats} run(s) of each case")
-    saved = out.with_name("unfinished.json")
     try:
         report = evaluate_settings(settings, config.parent, saved, only, resume, show_case)
     except Exception as e:
@@ -169,12 +172,13 @@ def eval_command(
     repeats: RepeatsOption = None,
     report: ReportOption = None,
     resume: ResumeOption = False,
+    restart: RestartOption = False,
     only: Annotated[str | None, typer.Option(help="Run only the cases whose id starts with this.")] = None,
     note: NoteOption = "",
 ) -> None:
     """Run the agent on every test case and show its scores."""
     report = report or config.parent / REPORT
-    measured = run_evaluation(read_settings(config), config, repeats, report, resume, only)
+    measured = run_evaluation(read_settings(config), config, repeats, report, resume, restart, only)
     record(report.parent, Entry(report=measured, note=note))
     show_report(measured)
     typer.echo(f"\nFull report: {report}")
@@ -186,6 +190,12 @@ def approve(config: ConfigOption = CONFIG, report: ReportOption = None) -> None:
     report = report or config.parent / REPORT
     settings = read_settings(config)
     measured = read_report(report, f"There is no report at {report}. Run `shipsafe eval` first.")
+    unfinished = report.with_name("unfinished.json")
+    if unfinished.exists() and unfinished.stat().st_mtime > report.stat().st_mtime:
+        raise stop(
+            f"Not approved: the last run did not finish, and the one before it is from {measured.created:%d %b %Y, %H:%M}. "
+            "Run `shipsafe eval --resume` first."
+        )
     current = read_current(settings)
     changed = current and measured.version and current.id != measured.version.id
     if changed or measured.agent != settings.agent or measured.cases_id != read_cases_id(settings):
@@ -204,6 +214,7 @@ def gate(
     repeats: RepeatsOption = None,
     report: ReportOption = None,
     resume: ResumeOption = False,
+    restart: RestartOption = False,
     note: NoteOption = "",
 ) -> None:
     """Run the agent and block the release if it is worse than the baseline.
@@ -215,7 +226,7 @@ def gate(
     baseline = read_report(
         settings.baseline, "There is no baseline yet. Run `shipsafe eval`, then `shipsafe approve`."
     )
-    measured = run_evaluation(settings, config, repeats, report, resume)
+    measured = run_evaluation(settings, config, repeats, report, resume, restart)
     try:
         verdict = judge(measured, baseline, settings.gate)
     except NotComparable as e:

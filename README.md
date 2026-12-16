@@ -88,7 +88,7 @@ The reply has the answer, whether it was known, and the passages it cites.
 
 Give it a folder with a `shipsafe.yaml`, its test cases, and an adapter: a class with a `run` method, described in `src/shipsafe/adapter.py`. Then pass `--config path/to/shipsafe.yaml`. The [financial query agent](https://github.com/K-Apoorva/financial-query-agent/tree/master/evals) is an example.
 
-Free API plans can run out during a run. Add `--resume` to continue one that stopped, or `--only una` to run only the cases whose id starts with `una`.
+Free API plans can run out during a run. Add `--resume` to continue one that stopped, `--restart` to start again, or `--only una` to run only the cases whose id starts with `una`.
 
 ## Run the tests
 
