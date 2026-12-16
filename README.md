@@ -24,6 +24,8 @@ uv run shipsafe dashboard --open
 uv run shipsafe rollback v1
 ```
 
+With a Groq key, [`examples/delivery_ai`](examples/delivery_ai) does the same with a real AI model.
+
 ## Score the agent
 
 Needs [uv](https://docs.astral.sh/uv/) and a Groq API key. Copy `.env.example` to `.env` and add the key, then:

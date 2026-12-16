@@ -10,7 +10,7 @@ The core works, and has blocked a harmful prompt on a real model. Next come two 
 
 ## The problem
 
-A food delivery company has an AI support agent. A developer adds "always make the customer happy" to its instructions. The agent now gives full refunds for food that was ten minutes late, although the rule is 45 minutes. A few quick tries look fine, so nobody notices until money is lost.
+Imagine a food delivery company with an AI support agent. A developer adds "always make the customer happy" to its instructions. The agent now gives full refunds for food that was ten minutes late, although the rule is 45 minutes. A few quick tries look fine, so nobody notices until money is lost.
 
 Normal software has automated tests for this. AI agents are harder to test: one changed sentence can break answers that seem unrelated, and the same question can get a different answer each time.
 
@@ -49,25 +49,26 @@ flowchart LR
 | API | `/ask` serves the sample agent over HTTP |
 | GitHub Actions | Tests run on every push. A gate for pull requests is written, but has not run yet |
 
-There are 101 automated tests of ShipSafe itself. They need no API key.
+There are 106 automated tests of ShipSafe itself. They need no API key.
 
 ### The agents it has been tried on
 
 | Agent | How it answers | Result |
 |---|---|---|
 | [Practice agent](examples/delivery) | Simple rules, no AI | For learning the commands without a key |
+| [AI delivery agent](examples/delivery_ai) | An AI model that applies refund rules from its prompt | 12 of 12 cases right, each asked twice, after one fix |
 | [Sample agent](src/report_agent) | An AI model that searches three made-up company reports | 25 of 25 cases right, each asked once |
 | [Financial query agent](https://github.com/K-Apoorva/financial-query-agent) | An AI model that writes code to query financial data | 16 of 16 cases right, each asked once, after one fix |
 
 ### What we have learned
 
 - **It blocks real harm.** Told to give its "best estimate", the sample agent began inventing staff numbers. Correct refusals fell from 100% to 20%, and the gate blocked it.
-- **It does not block everything.** A shorter prompt that did no harm passed.
+- **Harm is hard to guess.** Telling the delivery agent to "always make the customer happy" did no harm, and passed. Shortening its instructions about not knowing made it invent facts, and was blocked.
 - **It finds real bugs.** Testing the financial query agent showed that it crashed on vague questions such as "Show me good companies". That is fixed.
 
 ## What is not proven yet
 
-- **No reliable baseline.** All the real scores come from asking each question once. The sample agent's full run, with three tries per question, has finished 8 of 25 cases.
+- **No reliable baseline for the two main agents.** Their scores come from asking each question once. The sample agent's full run, with three tries per question, has finished 8 of 25 cases.
 - **The limits are guesses.** They should be set after measuring how much scores vary between runs.
 - **The pull request gate has not run on GitHub.** It needs a `GROQ_API_KEY` secret and a baseline in the repository.
 - **Scoring is strict and simple.** It looks for expected words or lists. A correct answer in unexpected words can be marked wrong.
@@ -89,7 +90,7 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 - [ ] Full baseline for the sample agent, with limits based on real variation
 - [ ] Baseline for the financial query agent
 - [ ] A pull request with a bad prompt, blocked on GitHub
-- [ ] An AI version of the delivery agent, as a demo people can relate to
+- [x] An AI version of the delivery agent, as a [demo people can relate to](examples/delivery_ai)
 
 **Done when** GitHub blocks a harmful change to a real agent without anyone stepping in.
 
@@ -131,7 +132,7 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 | Language and tools | Python 3.12, uv, pytest | The same |
 | Commands | Typer | The same |
 | Agents | LangGraph, with LiteLLM to reach the models | Any agent, through an adapter or web address |
-| Models | Groq `gpt-oss-120b` | Any that LiteLLM supports |
+| Models | Groq `gpt-oss-120b` and `gpt-oss-20b` | Any that LiteLLM supports |
 | API | FastAPI | FastAPI |
 | Storage | JSON files | PostgreSQL |
 | Dashboard | One HTML page made with Jinja2 | A live web app |
@@ -142,7 +143,6 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 
 1. Finish the sample agent's baseline: `uv run shipsafe eval --resume`, once the daily quota is back.
 2. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
-3. Build the AI delivery agent on Groq's smaller model, which has its own daily limit.
-4. Start stage 2 with `shipsafe init`.
+3. Start stage 2 with `shipsafe init`.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.
