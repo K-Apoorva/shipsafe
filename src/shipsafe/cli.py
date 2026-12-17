@@ -15,7 +15,8 @@ from yaml import YAMLError
 from shipsafe.cases import load_cases
 from shipsafe.dashboard import render
 from shipsafe.evaluate import Settings, evaluate_settings, load_settings
-from shipsafe.gate import NotComparable, below_minimum, find_broken, judge
+from shipsafe.gate import NotComparable, below_minimum, judge
+from shipsafe.stats import compare_cases, score_range
 from shipsafe.init import find_repository, ignore_reports, plan
 from shipsafe.history import Entry, Tested, find_version, load_history, record, tested_versions
 from shipsafe.scoring import CaseReport, Report, fingerprint
@@ -46,9 +47,10 @@ def show_case(case: CaseReport) -> None:
 
 
 def show_report(report: Report) -> None:
-    typer.echo("\nScores")
+    typer.echo(f"\nScores{'':<21}likely range")
     for name, value in report.scores.items():
-        typer.echo(f"  {name.replace('_', ' '):<22}{value:>5.0%}")
+        low, high = score_range(report, name)
+        typer.echo(f"  {name.replace('_', ' '):<22}{value:>5.0%}    {low:.0%} to {high:.0%}")
     cost = "unknown" if report.cost_per_answer_usd is None else f"${report.cost_per_answer_usd:.5f}"
     typer.echo(f"  {'median time':<22}{report.median_seconds:>5.1f} s")
     typer.echo(f"  {'cost per answer':<22}  {cost}")
@@ -253,6 +255,10 @@ def gate(
             typer.echo(f"    answered:  {scores[0].answer}")
             if scores[0].note:
                 typer.echo(f"    list:      {scores[0].note}")
+    if verdict.evidence:
+        typer.echo("")
+        for line in verdict.evidence.summary():
+            typer.echo(line)
     for note in verdict.notes:
         typer.echo(f"\nNote: {note}")
     if verdict.passed:
@@ -347,12 +353,13 @@ def compare(
         typer.echo("\nThe scores can't be compared: both versions must be tested on all of the current cases.")
         return
     show_comparison(before.report, now.report, first.name, second.name)
-    for title, broken in (
-        ("got worse", find_broken(now.report, before.report)),
-        ("got better", find_broken(before.report, now.report)),
-    ):
-        if broken:
-            typer.echo(f"\nCases that {title}: {', '.join(dict.fromkeys(case.id for case in broken))}")
+    evidence = compare_cases(before.report, now.report)
+    for title, ids in (("got worse", evidence.worse), ("got better", evidence.better)):
+        if ids:
+            typer.echo(f"\nCases that {title}: {', '.join(ids)}")
+    typer.echo("")
+    for line in evidence.summary()[1:]:
+        typer.echo(line)
     if before.report.repeats != now.report.repeats:
         typer.echo(f"\nRuns of each case: {before.report.repeats} and {now.report.repeats}, so small changes may be chance.")
 

@@ -3,6 +3,7 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from shipsafe.scoring import SCORES, Report
+from shipsafe.stats import Evidence, compare_cases
 
 # Scores are fractions such as 14/15, so equal values can differ in the last digit.
 TINY = 1e-9
@@ -46,6 +47,7 @@ class Verdict(BaseModel):
     reasons: list[str]  # why it is blocked; empty when it passes
     broken: list[BrokenCase]
     notes: list[str] = Field(default_factory=list)  # what could not be compared, and why
+    evidence: Evidence | None = None  # None in verdicts saved before it was added
 
     @property
     def passed(self) -> bool:
@@ -126,4 +128,6 @@ def judge(report: Report, baseline: Report, limits: Limits) -> Verdict:
             reasons.append("the cost is no longer known")
         elif now > was * limits.max_times_cost:
             reasons.append(f"cost per answer rose from ${was:.5f} to ${now:.5f}")
-    return Verdict(reasons=reasons, broken=find_broken(report, baseline), notes=notes)
+    return Verdict(
+        reasons=reasons, broken=find_broken(report, baseline), notes=notes, evidence=compare_cases(baseline, report)
+    )
