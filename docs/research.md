@@ -1,0 +1,60 @@
+# Research behind ShipSafe
+
+This file keeps ShipSafe grounded in what is known about testing AI agents. It is updated as the project grows:
+
+- Before a roadmap item is built, look here and search for newer work on it.
+- Every source read is added to the table, with what it means for ShipSafe.
+- A design choice that comes from research names its source, such as [R1].
+
+Last updated: 17 December 2026.
+
+## Sources
+
+| Id | Source | What it found | What it means for ShipSafe |
+|---|---|---|---|
+| R1 | Yao et al., [τ-bench](https://arxiv.org/abs/2406.12045), Sierra, 2024 | Customer service agents with company rules. GPT-4o solved 61% of retail tasks once, but fewer than 25% in all 8 of 8 tries. Proposes **pass^k**: a task counts only if every try succeeds. Rule-based checks of the end result are fast and faithful | Measure consistency, not only the average. Keep rule-based scoring as the default |
+| R2 | Hasan et al., [Testing practices in agent frameworks and applications](https://arxiv.org/abs/2509.19185), Queen's University, 2025–26 | 39 frameworks and 439 agent apps. About 1% of tests check the prompt. AI-judge tools are used in about 1%. Temperature is almost never controlled in tests. Calls for **prompt regression suites** that catch silent model updates | This is the gap ShipSafe fills. AI judges cost twice the tokens and have biases, so they stay optional |
+| R3 | Rabanser et al., [Towards a Science of AI Agent Reliability](https://arxiv.org/abs/2602.16666), Princeton, ICML 2026 | 15 models over 24 months: accuracy rose, reliability barely moved. Four parts: consistency, robustness (rewording, tool faults), predictability, safety. Safety must be a hard rule, never averaged. Wrong money amounts were the most common violation. Temperature 0 still varies between runs. Recommends minimum reliability limits before production | Add a consistency score, cases that must never fail, reworded questions, and re-checks over time |
+| R4 | Miller, [Adding Error Bars to Evals](https://arxiv.org/abs/2411.00640), Anthropic, 2024 ([summary](https://www.anthropic.com/engineering/statistical-approach-to-model-evals)) | Report a score with its error bar. To compare two versions, compare them **question by question** (paired), which removes much of the noise. Use power analysis to know how many questions are needed | The gate compares averages. With 25 cases, one case is 4 points, so a 5-point limit is close to noise. Compare per case, and show how sure the result is |
+| R5 | Bowyer et al., [Don't use the CLT in LLM evals with fewer than a few hundred datapoints](https://arxiv.org/abs/2503.01747), 2025 | The usual error bars are too narrow for small test sets, and break down at 0% or 100% | ShipSafe's sets are small. Use intervals that work at 100%, such as Wilson. Example: 25 of 25 right only shows the true rate is likely above about 87% |
+| R6 | Chen, Zaharia, Zou, [How Is ChatGPT's Behavior Changing over Time?](https://arxiv.org/abs/2307.09009), 2023 | The same model name changed in three months: GPT-4 went from 84% to 51% on one task, and instruction following got worse | Re-run on a schedule with no code change, and record the model in the version |
+| R7 | Sclar et al., [Sensitivity to spurious features in prompt design](https://arxiv.org/abs/2310.11324), ICLR 2024 | Small formatting changes moved accuracy by up to 76 points. Sensitivity does not go away with bigger models | Test reworded questions. Report a range rather than one number |
+| R8 | Barres et al., [τ²-bench](https://arxiv.org/abs/2506.07982), Sierra, ICML 2026 | Adds a domain where the user also acts. Best agents solved 34–49%, and about 20% less when guiding a user instead of acting alone | Multi-turn conversations are a later stage. ShipSafe tests one question and one answer today |
+| R9 | Zheng et al., [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), NeurIPS 2023 | A strong AI judge agrees with people about 80% of the time, like people with each other. Biases: answer position, length, and its own model family | If ShipSafe adds AI scoring, swap answer order, keep it optional, and check the judge against people |
+
+## Findings that change the design
+
+| # | Finding | Sources | Status |
+|---|---|---|---|
+| F1 | An average hides an agent that is sometimes wrong. A case right 2 times in 3 counts as 67% today. Add a "right every time" score (pass^k) and list flaky cases | R1, R3 | Proposed |
+| F2 | Some failures are too costly to average away. Let a case be marked `critical`, so one failure blocks | R3 | Proposed |
+| F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5 | Proposed |
+| F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R6, R2 | Partly on the roadmap |
+| F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7 | Proposed |
+| F6 | Answer keys can be wrong: about half of τ-bench's airline tasks had errors (Cuadron et al., cited in R3). A case that fails in every version is probably a wrong case | R1, R3 | Proposed |
+| F7 | AI judges are costly and biased. Keep rule checks as the default | R2, R9 | Followed |
+| F8 | Run each case several times, even at temperature 0 | R1, R3 | Followed: `repeats: 3` |
+
+## Other tools
+
+These overlap with ShipSafe. The comparison is from their own documentation and from articles, many written by vendors, so it needs checking before it is quoted.
+
+| Tool | What it is | How ShipSafe differs |
+|---|---|---|
+| [Promptfoo](https://github.com/promptfoo/promptfoo) | Open source. Tests and red-teaming written in YAML, run in CI | Built around prompts rather than versions of an agent. No approved baseline, history or rollback |
+| [DeepEval](https://github.com/confident-ai/deepeval) | Open source. pytest-style tests, mostly scored by AI judges | ShipSafe scores with rules by default |
+| [Braintrust](https://www.braintrust.dev), [LangSmith](https://www.langchain.com/langsmith) | Hosted platforms: tracing, datasets, experiments, monitoring | Hosted and paid beyond free tiers. ShipSafe runs locally and in CI with no account |
+
+What to check next: whether any of them repeat each case and score consistency, compare against an approved baseline case by case, or tie a result to the exact files of a version.
+
+## Open questions
+
+- How many cases does an agent need before the gate can tell a real 5-point drop from noise? (R4: power analysis)
+- Is pass^k the right consistency score for a gate, or the per-case consistency in R3?
+- How to make reworded questions without paying for them on every run?
+
+## To read
+
+- Cuadron et al., 2025, on errors in τ-bench's tasks.
+- Work on testing agents that call tools, and on injected tool faults (R3, appendix F).
+- Release practice in ordinary software: canary releases and automatic rollback, for stage 4.
