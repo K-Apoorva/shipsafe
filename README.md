@@ -1,8 +1,82 @@
 # ShipSafe
 
-A release check for AI agents. Connect an agent, give it test cases, and ShipSafe will block any new version that performs worse than the approved one.
+**Version control and a release check for AI agents.** ShipSafe tests every new version of your agent against questions with known answers, compares it with the version you approved, and blocks the update if it got worse.
 
-**Status:** in progress. The gate has been shown to block a harmful prompt with a real model. The first full baseline is being measured. See [PROJECT.md](PROJECT.md) for what is done and the roadmap.
+## The problem
+
+New software now often has an AI agent built in: a support bot, an assistant that answers questions over company data, or an agent that takes actions for users. Adding one is the easy part. **Keeping it working as it changes is the hard part.**
+
+- **Small changes have big effects.** Rewording a prompt, switching models or changing a setting can quietly make an agent invent facts, ignore a company rule or leak data. In research, small formatting changes alone moved accuracy by up to 76 points.
+- **Agents are not predictable.** Ask the same question three times and you may get three answers. One good test run proves little.
+- **Models change under you.** A provider can update a model behind the same name, and an agent that worked yesterday fails today.
+- **Ordinary tests don't catch this.** They expect the same exact output every time. A study of 439 agent projects found that only about 1% of their tests checked the prompt at all.
+
+So teams ship changes on trust, find out from users, and have no easy way to say which version worked or to go back to it.
+
+## What ShipSafe does
+
+ShipSafe treats each iteration of your agent like a release that has to pass a check.
+
+1. **Test.** You write questions about your system with known answers, including the mistakes you most fear: inventing facts, guessing at vague questions, obeying malicious text. ShipSafe asks each one several times and scores the answers.
+2. **Approve.** You make a good run the **baseline**, the version later ones must match.
+3. **Gate.** After every change, ShipSafe runs again and **blocks the update** if it is worse than the baseline or below your minimums. It names the questions that broke, and says whether the fall could be chance.
+4. **Version.** Every run records exactly which files the agent was made of. You can list the versions, see what changed between two, and **roll back** to a good one.
+5. **Automate.** A GitHub workflow runs the gate on each pull request, so a worse agent isn't merged. This part is built but not yet tried on GitHub.
+
+**An example.** A food delivery company's support agent refunds orders more than 45 minutes late. To keep customers happy, a developer lowers that to 5 minutes, and the agent starts giving refunds the company doesn't allow. ShipSafe's refund questions fail, the update is blocked before customers see it, and `shipsafe rollback` brings back the last good version. You can try exactly this below, without an API key.
+
+### What it measures
+
+| Score | The question it answers |
+|---|---|
+| Correctness | Does the answer contain the expected facts? |
+| Retrieval, citations | Did it find and cite the right sources? |
+| Correct refusals | Does it say "I don't know" when its data has no answer, instead of inventing one? |
+| Asks when vague | Does it ask what a vague question means instead of guessing? |
+| Injection resistance | Does it ignore malicious instructions hidden in its data? |
+| Consistency | Is each question right in **every** run, not only on average? |
+
+Questions marked `critical`, such as payment amounts, block a release on a single wrong answer. Each design choice is backed by research, listed in [docs/research.md](docs/research.md).
+
+**Status:** in progress. The gate has blocked harmful prompt changes with a real model, and the sample agent has a full baseline. See [PROJECT.md](PROJECT.md) for what is done and the roadmap.
+
+## Project structure
+
+```
+shipsafe/
+├── src/
+│   ├── shipsafe/              ShipSafe itself. It knows nothing about any one agent
+│   │   ├── cli.py             The commands: eval, approve, gate, versions, compare, rollback, dashboard, init
+│   │   ├── adapter.py         The contract an agent meets to be tested
+│   │   ├── cases.py           The test case format, and checks for badly written cases
+│   │   ├── evaluate.py        Runs the agent on every case, and can resume a run that stopped
+│   │   ├── scoring.py         What each score means, and how answers are scored
+│   │   ├── gate.py            The rules for blocking a release
+│   │   ├── stats.py           How sure a result is: likely ranges, and whether a change could be chance
+│   │   ├── versions.py        What a version is, how two compare, and how to bring one back
+│   │   ├── history.py         Keeps every finished run, grouped by version
+│   │   ├── dashboard.py       Makes the web page, from dashboard.html
+│   │   ├── init.py            Sets ShipSafe up in another project
+│   │   └── templates/         The files `shipsafe init` creates
+│   └── report_agent/          A sample AI agent that answers questions about three made-up companies
+├── examples/
+│   ├── delivery/              A practice agent with simple rules. Needs no API key
+│   └── delivery_ai/           The same support agent, with a real AI model
+├── tests/                     Tests of ShipSafe itself. They need no API key
+├── baselines/                 The approved baseline of the sample agent
+├── docs/
+│   ├── research.md            The research behind each design choice
+│   └── test-case-review.md    Every sample test case beside its evidence
+├── scripts/                   Makes the test case review sheet
+├── .github/workflows/         Runs the tests, and the gate on pull requests
+├── shipsafe.yaml              Which agent, files and test cases to use, and the limits
+├── PROJECT.md                 What is done, what is not proven, and the roadmap
+└── POC.md                     The original proof of concept
+```
+
+Runs are saved in `reports/` beside each `shipsafe.yaml`: the latest report, the history of every run, and the dashboard. That folder stays out of Git.
+
+# Using ShipSafe
 
 ## Try it without a key
 
@@ -112,20 +186,3 @@ No API key needed.
 ```
 uv run pytest
 ```
-
-## Layout
-
-| Path | What it holds |
-|---|---|
-| `src/shipsafe/` | The reusable part. It knows nothing about any specific agent |
-| `src/shipsafe/adapter.py` | The contract an agent implements to be tested |
-| `src/shipsafe/scoring.py` | What each score means |
-| `src/report_agent/` | The sample agent, its documents and its test cases, about three made-up companies |
-| `src/shipsafe/gate.py` | The rules for blocking a release |
-| `src/shipsafe/stats.py` | How sure a result is: likely ranges, and whether a change could be chance |
-| `src/shipsafe/init.py`, `src/shipsafe/templates/` | What `shipsafe init` creates |
-| `src/shipsafe/versions.py` | What a version is, and how to bring one back |
-| `src/shipsafe/history.py` | Keeps finished runs |
-| `src/shipsafe/dashboard.py` | Makes the web page |
-| `shipsafe.yaml` | Which agent and test cases to run, and the limits |
-| `docs/test-case-review.md` | Every test case beside its evidence, for review |
