@@ -3,6 +3,7 @@
 import sys
 import webbrowser
 from datetime import datetime
+from os.path import relpath
 from itertools import groupby
 from pathlib import Path
 from typing import Annotated
@@ -15,6 +16,7 @@ from shipsafe.cases import load_cases
 from shipsafe.dashboard import render
 from shipsafe.evaluate import Settings, evaluate_settings, load_settings
 from shipsafe.gate import NotComparable, below_minimum, find_broken, judge
+from shipsafe.init import find_repository, ignore_reports, plan
 from shipsafe.history import Entry, Tested, find_version, load_history, record, tested_versions
 from shipsafe.scoring import CaseReport, Report, fingerprint
 from shipsafe.versions import Version, changed_files, diff, read_version, restore
@@ -395,3 +397,31 @@ def rollback(
         return
     save_baseline(settings, run.report)
     typer.echo(f"{target.name} is the baseline again.")
+
+
+@app.command()
+def init(
+    folder: Annotated[Path, typer.Argument(help="Where to put ShipSafe's files.")] = Path("evals"),
+    workflow: Annotated[bool, typer.Option(help="Add a GitHub Actions workflow that gates pull requests.")] = True,
+) -> None:
+    """Set ShipSafe up in your project: a config, example test cases and an adapter to fill in."""
+    files = plan(folder, workflow)
+    for path, text in files.items():
+        shown = relpath(path)
+        if path.exists():
+            typer.echo(f"  kept     {shown}, which already exists")
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+        typer.echo(f"  created  {shown}")
+    if ignore_reports(folder):
+        typer.echo(f"  updated  {relpath(folder / '.gitignore')}, to leave out reports/")
+    if workflow and not find_repository(folder.resolve()):
+        typer.echo("\nNo GitHub workflow: this folder is not in a Git repository.")
+    config = Path(relpath(folder / "shipsafe.yaml")).as_posix()
+    typer.echo(f"""
+Next:
+  1. Connect your agent in {Path(relpath(folder / "shipsafe_adapter.py")).as_posix()}.
+  2. Replace the example questions in {Path(relpath(folder / "cases.yaml")).as_posix()} with your own.
+  3. Run `shipsafe eval --config {config}`, and approve a good run with `shipsafe approve --config {config}`.
+  4. Commit the files, including baseline.json, and add your model's API key as a GitHub secret.""")

@@ -86,9 +86,15 @@ curl -X POST localhost:8000/ask -H "Content-Type: application/json" -d '{"questi
 
 The reply has the answer, whether it was known, and the passages it cites.
 
-## Test another agent
+## Test your own agent
 
-Give it a folder with a `shipsafe.yaml`, its test cases, and an adapter: a class with a `run` method, described in `src/shipsafe/adapter.py`. Then pass `--config path/to/shipsafe.yaml`. The [financial query agent](https://github.com/K-Apoorva/financial-query-agent/tree/master/evals) is an example.
+From your project's folder:
+
+```
+shipsafe init
+```
+
+This creates `evals/` with a config, example test cases and an adapter to fill in, plus a GitHub workflow that gates pull requests. It never overwrites a file. Connect your agent in `evals/shipsafe_adapter.py`, write your own questions in `evals/cases.yaml`, then pass `--config evals/shipsafe.yaml` to the other commands. The adapter's contract is in `src/shipsafe/adapter.py`. The [financial query agent](https://github.com/K-Apoorva/financial-query-agent/tree/master/evals) is an example.
 
 Free API plans can run out during a run. Add `--resume` to continue one that stopped, `--restart` to start again, or `--only una` to run only the cases whose id starts with `una`.
 
@@ -109,6 +115,7 @@ uv run pytest
 | `src/shipsafe/scoring.py` | What each score means |
 | `src/report_agent/` | The sample agent, its documents and its test cases, about three made-up companies |
 | `src/shipsafe/gate.py` | The rules for blocking a release |
+| `src/shipsafe/init.py`, `src/shipsafe/templates/` | What `shipsafe init` creates |
 | `src/shipsafe/versions.py` | What a version is, and how to bring one back |
 | `src/shipsafe/history.py` | Keeps finished runs |
 | `src/shipsafe/dashboard.py` | Makes the web page |

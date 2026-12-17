@@ -1,6 +1,6 @@
 # ShipSafe: where it is and where it is going
 
-*Last updated: 16 December 2026*
+*Last updated: 17 December 2026*
 
 ## In short
 
@@ -49,7 +49,7 @@ flowchart LR
 | API | `/ask` serves the sample agent over HTTP |
 | GitHub Actions | Tests run on every push. A gate for pull requests is written, but has not run yet |
 
-There are 106 automated tests of ShipSafe itself. They need no API key.
+There are 110 automated tests of ShipSafe itself. They need no API key.
 
 ### The agents it has been tried on
 
@@ -97,7 +97,7 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 ### Stage 2: Easy for anyone to add
 
 - [ ] Install with `pip`, without the sample agent and its dependencies
-- [ ] `shipsafe init` creates the config, example cases and GitHub workflow
+- [x] `shipsafe init` creates the config, example cases and GitHub workflow
 - [ ] Connect an agent by web address, so it can be written in any language
 - [ ] Scoring by a second AI model, for answers that can be worded many ways
 - [ ] Include the model name in the version when it comes from the environment
@@ -143,6 +143,6 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 
 1. Finish the sample agent's baseline: `uv run shipsafe eval --resume`, once the daily quota is back.
 2. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
-3. Start stage 2 with `shipsafe init`.
+3. Continue stage 2: install with `pip`, then connecting agents by web address.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.

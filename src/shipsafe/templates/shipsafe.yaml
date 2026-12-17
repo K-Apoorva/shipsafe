@@ -1,0 +1,29 @@
+# How ShipSafe tests your agent. Paths are relative to this file.
+
+# The function that returns your agent, as module:function. The module is looked for in this folder.
+agent: shipsafe_adapter:build
+
+# The questions, and what a right answer must contain.
+cases: cases.yaml
+
+# The approved scores, written by `shipsafe approve`. Commit this file.
+baseline: baseline.json
+
+# How many times each question is asked. AI answers vary, so 3 gives scores you can rely on.
+repeats: 3
+
+# What your agent is made of, so that every run records the exact version it tested.
+# Uncomment and list your prompts, settings and code. `root` is the folder these start from.
+# root: __ROOT__
+# files:
+#   - prompts/*.md
+#   - agent/*.py
+#   - config.yaml
+
+# When to block a new version. Set these after your first runs, once you know how much scores vary.
+gate:
+  minimum:
+    correctness: 0.8
+  max_drop: 0.1          # how far a score may fall below the baseline: 0.1 is ten points
+  # max_times_cost: 1.5  # block a version that costs more than 1.5 times as much per answer
+  # max_times_slower: 2

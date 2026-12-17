@@ -1,0 +1,55 @@
+name: ShipSafe
+
+# Blocks a pull request that makes the agent worse than its approved baseline.
+# Add your model provider's API key as a repository secret, under Settings > Secrets and variables > Actions.
+# Every run asks the model each test question once.
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Model providers limit requests per account, so only one run at a time.
+concurrency: shipsafe
+
+jobs:
+  gate:
+    # Pull requests from forks don't get your secrets, so the gate can't run on them.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          pip install "shipsafe @ git+https://github.com/K-Apoorva/shipsafe@main"
+          if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+      - name: Compare the agent with its baseline
+        env:
+          # Keep the ones your agent needs. Unset secrets are empty.
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          code=0
+          shipsafe gate --config __CONFIG__ --repeats 1 > gate.txt 2>&1 || code=$?
+          cat gate.txt
+          { echo '```'; cat gate.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - name: Make the dashboard
+        if: always()
+        run: shipsafe dashboard --config __CONFIG__ || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shipsafe-report
+          path: __REPORTS__
+          if-no-files-found: ignore
