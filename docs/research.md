@@ -24,6 +24,7 @@ Last updated: 17 December 2026.
 | R9 | Zheng et al., [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), NeurIPS 2023 | A strong AI judge agrees with people about 80% of the time, like people with each other. Biases: answer position, length, and its own model family | If ShipSafe adds AI scoring, swap answer order, keep it optional, and check the judge against people |
 | R10 | [ReliabilityBench](https://arxiv.org/abs/2601.06112), 2026, and a [LaunchDarkly post](https://launchdarkly.com/blog/measuring-agent-consistency-with-passk), November 2026 (a vendor) | pass^k as a consistency measure under production-like stress. The post argues for a gate: repeat runs, compare row by row, and let a failed critical check block, even if the average rose | Supports F1, F2 and F3 |
 | R11 | [evalstats: statistics for small-sample AI evaluation](https://arxiv.org/abs/2609.35815) and [evalci](https://arxiv.org/abs/2607.04429), 2026 preprints | For 15–100 questions: Wilson intervals for one rate, and the exact McNemar test (a binomial test on the questions that changed) to compare two models | The methods used for F3. Preprints, so to be rechecked when reviewed |
+| R12 | Vendrow et al., [Do Large Language Model Benchmarks Test Reliability?](https://arxiv.org/abs/2502.03461), MIT, 2025 | Cleaned 15 popular benchmarks into "platinum" versions. About 5% of GSM8K's answers were wrong, and in most benchmarks over half of model failures came from wrong or unclear questions | Check the expected answer before blaming the agent. Basis of F6 |
 
 ## Findings that change the design
 
@@ -34,7 +35,7 @@ Last updated: 17 December 2026.
 | F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5, R11 | Done: a likely range beside each score (Wilson, counting cases, not runs), and an exact McNemar test on the cases that changed. The gate still blocks on its limits, and reports whether the change could be chance |
 | F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R6, R2 | Partly on the roadmap |
 | F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7 | Proposed |
-| F6 | Answer keys can be wrong: about half of τ-bench's airline tasks had errors (Cuadron et al., cited in R3). A case that fails in every version is probably a wrong case | R1, R3 | Proposed |
+| F6 | Answer keys can be wrong: about half of τ-bench's airline tasks had errors (Cuadron et al., cited in R3), and in most benchmarks R12 checked, more than half of failures were label errors. A case that fails in every version is probably a wrong case | R1, R3, R12 | Done: `eval`, `gate` and `versions` name cases no tested version got right, once two or more versions are tested |
 | F7 | AI judges are costly and biased. Keep rule checks as the default | R2, R9 | Followed |
 | F8 | Run each case several times, even at temperature 0 | R1, R3 | Followed: `repeats: 3` |
 

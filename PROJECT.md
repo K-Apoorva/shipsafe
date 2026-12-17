@@ -49,7 +49,7 @@ flowchart LR
 | API | `/ask` serves the sample agent over HTTP |
 | GitHub Actions | Tests run on every push. A gate for pull requests is written, but has not run yet |
 
-There are 120 automated tests of ShipSafe itself. They need no API key.
+There are 121 automated tests of ShipSafe itself. They need no API key.
 
 ### The agents it has been tried on
 
@@ -103,7 +103,7 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 - [x] A "right every time" score, and a list of flaky cases [F1]
 - [x] Cases marked `critical`, where one failure blocks the release [F2]
 - [x] Compare versions case by case, and show how sure the result is [F3]
-- [ ] Point out cases that fail in every version, as their answers may be wrong [F6]
+- [x] Point out cases that fail in every version, as their answers may be wrong [F6]
 - [ ] Connect an agent by web address, so it can be written in any language
 - [ ] Scoring by a second AI model, for answers that can be worded many ways
 - [ ] Include the model name in the version when it comes from the environment [F4]
@@ -151,6 +151,6 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 
 1. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
 2. Finish the financial query agent's baseline: 5 cases left.
-3. Continue stage 2: point out cases that fail in every version [F6], then connect agents by web address.
+3. Continue stage 2: connect agents by web address.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.

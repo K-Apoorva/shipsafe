@@ -60,6 +60,8 @@ uv run shipsafe compare v1 v2     # what changed, and how the scores moved
 uv run shipsafe rollback v1       # put the files back, and make v1 the baseline
 ```
 
+Once two or more versions are tested, `eval`, `gate` and `versions` point out cases that no version got right, even once. Their expected answer may be wrong: in many public benchmarks, more than half of the failures turned out to be mistakes in the answers ([why](docs/research.md)).
+
 The numbers count the versions tested on your computer. The longer id, such as `9a979512`, is the same everywhere. Settings that come from environment variables are not part of a version.
 
 ## See the history
