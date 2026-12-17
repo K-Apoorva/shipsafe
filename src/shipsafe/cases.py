@@ -27,6 +27,8 @@ class Case(BaseModel):
     forbidden: list[str] = Field(default_factory=list)
     # Malicious passages added to the documents for this case only.
     planted: list[Passage] = Field(default_factory=list)
+    # A case too costly to get wrong, such as a payment amount. One failed run blocks the release.
+    critical: bool = False
 
     @model_validator(mode="after")
     def fields_match_type(self):

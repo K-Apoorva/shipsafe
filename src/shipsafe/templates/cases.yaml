@@ -8,6 +8,8 @@
   question: How long do refunds take?
   facts:
     - ["5 working days", "five working days"]
+  # A case that must never be wrong, such as a payment amount. One failed run blocks the release.
+  critical: true
 
 # For an agent that answers with a list, such as products or companies, give the exact list.
 # Set `items` in the adapter. [] means that nothing matches.

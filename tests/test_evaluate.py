@@ -71,7 +71,7 @@ class AlternatingAgent:
 
 def test_repeats_are_averaged():
     report = evaluate(AlternatingAgent([0.01, 0.03]), "x", [FACT], repeats=4)
-    assert report.scores == {"correctness": 0.5, "retrieval": 1, "citations": 1}
+    assert report.scores == {"correctness": 0.5, "retrieval": 1, "citations": 1, "consistency": 0}
     assert report.cost_per_answer_usd == pytest.approx(0.02)
     assert len(report.cases[0].runs) == 4 and report.median_seconds >= 0
 
@@ -116,7 +116,7 @@ def test_eval_command_tests_an_agent_from_any_folder(tmp_path):
     assert done.exit_code == 0, done.output
     assert "correct_refusals 0/2" in done.output and "Osmere made €5 million." in done.output
     saved = json.loads(out.read_text(encoding="utf-8"))
-    assert saved["scores"] == {"correctness": 1, "retrieval": 1, "citations": 1, "correct_refusals": 0}
+    assert saved["scores"] == {"correctness": 1, "retrieval": 1, "citations": 1, "correct_refusals": 0, "consistency": 0.5}
     assert [case["id"] for case in saved["cases"]] == ["good", "bad"]
 
 
@@ -164,3 +164,26 @@ def test_resume_and_only(tmp_path, monkeypatch):
     assert asked.read_text() == "ABBCAB"
     assert shipsafe("approve")[0] == 2  # only part of the cases
     assert "no case id" in shipsafe("eval", "--only", "z")[1]
+
+
+def test_consistency_counts_cases_right_in_every_run():
+    # FACT is right in 2 runs of 4, UNKNOWN is never refused: neither is right every time
+    report = evaluate(AlternatingAgent([0.01, 0.01]), "x", [FACT, UNKNOWN], repeats=4)
+    assert report.scores["correctness"] == 0.5 and report.scores["consistency"] == 0
+    assert [case.times_right for case in report.cases] == [2, 0]
+    steady = evaluate(AlternatingAgent([0.01, 0.01]), "x", [FACT], repeats=1)
+    assert steady.scores["consistency"] == 1  # one run, and it was right
+
+
+def test_reports_saved_before_consistency_get_it():
+    report = evaluate(AlternatingAgent([0.01, 0.01]), "x", [FACT], repeats=2)
+    saved = json.loads(report.model_dump_json())
+    del saved["scores"]["consistency"]
+    assert type(report).model_validate(saved).scores["consistency"] == 0
+
+
+def test_marking_a_case_critical_keeps_the_baseline_comparable():
+    from shipsafe.scoring import fingerprint
+
+    assert fingerprint([FACT]) == fingerprint([FACT.model_copy(update={"critical": True})])
+    assert fingerprint([FACT]) != fingerprint([FACT.model_copy(update={"question": "Sales?"})])

@@ -117,3 +117,25 @@ def test_the_commands_from_eval_to_blocked(tmp_path, monkeypatch):
     config.write_text(config.read_text(encoding="utf-8") + "gate: {minimum: {correct_refusals: 0.9}}\n", encoding="utf-8")
     code, output = shipsafe("approve")
     assert code == 2 and "Not approved" in output
+
+
+def test_a_critical_case_blocks_on_one_failure(baseline):
+    # Retrieving one passage breaks a few cases. With a lenient limit, the averages let that through...
+    weak = measure(top_k=1)
+    assert judge(weak, baseline, Limits(max_drop=1)).passed
+    # ...unless one of those cases is critical.
+    broken = next(case.id for case in weak.cases if not case.right_every_time)
+    for case in weak.cases:
+        case.critical = case.id == broken
+    assert judge(weak, baseline, Limits(max_drop=1)).reasons == [f"critical case {broken} was wrong in 1 of 1 run(s)"]
+
+
+def test_consistency_is_compared_only_with_the_same_number_of_runs(baseline):
+    agent = ReportAgent(GOOD, None)
+    three = evaluate(agent, "sample", load_cases(CASES), repeats=3)
+    verdict = judge(measure(), three, Limits())
+    assert verdict.passed
+    assert verdict.notes == [
+        "consistency was not compared with the baseline: it ran each case 3 time(s), and this run 1"
+    ]
+    assert judge(measure(), baseline, Limits()).notes == []

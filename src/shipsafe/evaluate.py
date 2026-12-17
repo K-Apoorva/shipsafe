@@ -52,7 +52,7 @@ def run_case(agent: Agent, case: Case, repeats: int) -> CaseReport:
         if result.seconds is None:
             result.seconds = time.perf_counter() - start
         runs.append(Run(result=result, scores=score(case, result), note=compare_items(case, result)))
-    return CaseReport(id=case.id, type=case.type, question=case.question, runs=runs)
+    return CaseReport(id=case.id, type=case.type, question=case.question, critical=case.critical, runs=runs)
 
 
 def evaluate(

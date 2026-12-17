@@ -45,6 +45,7 @@ class BrokenCase(BaseModel):
 class Verdict(BaseModel):
     reasons: list[str]  # why it is blocked; empty when it passes
     broken: list[BrokenCase]
+    notes: list[str] = Field(default_factory=list)  # what could not be compared, and why
 
     @property
     def passed(self) -> bool:
@@ -60,6 +61,15 @@ def below_minimum(report: Report, limits: Limits) -> list[str]:
         f"{name} is {report.scores[name]:.0%}, below the minimum of {lowest:.0%}"
         for name, lowest in limits.minimum.items()
         if name in report.scores and report.scores[name] < lowest - TINY
+    ]
+
+
+def critical_failures(report: Report) -> list[str]:
+    """Critical cases block on any failure, whatever the averages and the baseline say."""
+    return [
+        f"critical case {case.id} was wrong in {len(case.runs) - case.times_right} of {len(case.runs)} run(s)"
+        for case in report.cases
+        if case.critical and not case.right_every_time
     ]
 
 
@@ -91,9 +101,20 @@ def judge(report: Report, baseline: Report, limits: Limits) -> Verdict:
     if report.cases_id != baseline.cases_id:
         raise NotComparable("The test cases have changed since the baseline was approved.")
 
-    reasons = below_minimum(report, limits)
+    reasons = critical_failures(report)
+    reasons += below_minimum(report, limits)
+    notes = []
     for name, now in report.scores.items():
-        was = baseline.scores[name]
+        was = baseline.scores.get(name)
+        if was is None:
+            continue
+        if name == "consistency" and report.repeats != baseline.repeats:
+            # Being right 3 times in 3 is harder than once in 1, so the two can't be compared.
+            notes.append(
+                f"consistency was not compared with the baseline: it ran each case {baseline.repeats} time(s), "
+                f"and this run {report.repeats}"
+            )
+            continue
         if now < was - limits.max_drop - TINY:
             reasons.append(f"{name} fell from {was:.0%} to {now:.0%}; the most allowed is {limits.max_drop:.0%}")
 
@@ -105,4 +126,4 @@ def judge(report: Report, baseline: Report, limits: Limits) -> Verdict:
             reasons.append("the cost is no longer known")
         elif now > was * limits.max_times_cost:
             reasons.append(f"cost per answer rose from ${was:.5f} to ${now:.5f}")
-    return Verdict(reasons=reasons, broken=find_broken(report, baseline))
+    return Verdict(reasons=reasons, broken=find_broken(report, baseline), notes=notes)

@@ -53,13 +53,18 @@ def show_report(report: Report) -> None:
     typer.echo(f"  {'median time':<22}{report.median_seconds:>5.1f} s")
     typer.echo(f"  {'cost per answer':<22}  {cost}")
 
+    flaky = [case for case in report.cases if 0 < case.times_right < len(case.runs)]
+    if flaky:
+        shown = ", ".join(f"{case.id} ({case.times_right}/{len(case.runs)})" for case in flaky)
+        typer.echo(f"\nRight in some runs only: {shown}")
+
     failed = [case for case in report.cases if failed_scores(case)]
     if not failed:
         return
     typer.echo("\nCases that failed at least once")
     for case in failed:
         run = next(run for run in case.runs if not all(run.scores.values()))
-        typer.echo(f"  {case.id}  {case.question}")
+        typer.echo(f"  {case.id}  {'[critical]  ' if case.critical else ''}{case.question}")
         typer.echo(f"    failed:    {', '.join(failed_scores(case))}")
         typer.echo(f"    answered:  {run.result.answer}")
         if run.note:
@@ -71,7 +76,8 @@ def show_report(report: Report) -> None:
 def show_comparison(before: Report, now: Report, old: str, new: str) -> None:
     typer.echo(f"\n{'':<24}{old:>8}{new:>8}")
     for name, value in now.scores.items():
-        typer.echo(f"  {name.replace('_', ' '):<22}{before.scores[name]:>8.0%}{value:>8.0%}")
+        was = f"{before.scores[name]:>8.0%}" if name in before.scores else f"{'-':>8}"
+        typer.echo(f"  {name.replace('_', ' '):<22}{was}{value:>8.0%}")
 
 
 ConfigOption = Annotated[Path, typer.Option("--config", help="Which agent and cases to test.")]
@@ -247,6 +253,8 @@ def gate(
             typer.echo(f"    answered:  {scores[0].answer}")
             if scores[0].note:
                 typer.echo(f"    list:      {scores[0].note}")
+    for note in verdict.notes:
+        typer.echo(f"\nNote: {note}")
     if verdict.passed:
         typer.echo("\nPASSED. This version can be released.")
         return
