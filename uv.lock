@@ -1444,16 +1444,11 @@ name = "shipsafe"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
-    { name = "fastapi" },
     { name = "jinja2" },
-    { name = "langgraph" },
-    { name = "litellm" },
     { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
-    { name = "rank-bm25" },
     { name = "typer" },
-    { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
@@ -1461,25 +1456,34 @@ dev = [
     { name = "httpx" },
     { name = "pytest" },
 ]
+examples = [
+    { name = "fastapi" },
+    { name = "langgraph" },
+    { name = "litellm" },
+    { name = "rank-bm25" },
+    { name = "uvicorn" },
+]
 
 [package.metadata]
 requires-dist = [
-    { name = "fastapi", specifier = ">=0.115" },
     { name = "jinja2", specifier = ">=3.1" },
-    { name = "langgraph", specifier = ">=1.0" },
-    { name = "litellm", specifier = ">=1.83" },
     { name = "pydantic", specifier = ">=2.8" },
     { name = "python-dotenv", specifier = ">=1.0" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "rank-bm25", specifier = ">=0.2.2" },
     { name = "typer", specifier = ">=0.12" },
-    { name = "uvicorn", specifier = ">=0.30" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "httpx", specifier = ">=0.27" },
     { name = "pytest", specifier = ">=8" },
+]
+examples = [
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "langgraph", specifier = ">=1.0" },
+    { name = "litellm", specifier = ">=1.83" },
+    { name = "rank-bm25", specifier = ">=0.2.2" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 
 [[package]]

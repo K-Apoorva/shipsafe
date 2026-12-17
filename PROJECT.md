@@ -83,6 +83,8 @@ The free Groq plan is the main limit on speed: 100 requests a day for each model
 
 ShipSafe should be **a release gate that is simple to add and runs on your own computers**. Larger tools such as LangSmith, Braintrust and promptfoo cover some of the same ground, and matching all of their features is not the aim.
 
+The project is meant to rest on research. [docs/research.md](docs/research.md) lists the papers read, what each means for ShipSafe, and the design changes that follow from them. Items below marked with an id such as [F1] come from there.
+
 ## Roadmap
 
 ### Stage 1: Finish the proof of concept (now)
@@ -96,11 +98,17 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 
 ### Stage 2: Easy for anyone to add
 
-- [ ] Install with `pip`, without the sample agent and its dependencies
+- [x] Install with `pip`, without the sample agent and its dependencies
 - [x] `shipsafe init` creates the config, example cases and GitHub workflow
+- [ ] A "right every time" score, and a list of flaky cases [F1]
+- [ ] Cases marked `critical`, where one failure blocks the release [F2]
+- [ ] Compare versions case by case, and show how sure the result is [F3]
+- [ ] Point out cases that fail in every version, as their answers may be wrong [F6]
 - [ ] Connect an agent by web address, so it can be written in any language
 - [ ] Scoring by a second AI model, for answers that can be worded many ways
-- [ ] Include the model name in the version when it comes from the environment
+- [ ] Include the model name in the version when it comes from the environment [F4]
+- [ ] Re-run on a schedule with no code change, to catch a model changing under the same name [F4]
+- [ ] Other wordings of a question, to test that rewording does not change the answer [F5]
 - [ ] A setup guide, tried by someone who has not seen the project
 
 **Done when** a new person can gate their own agent in under 30 minutes, without help.
@@ -141,8 +149,8 @@ ShipSafe should be **a release gate that is simple to add and runs on your own c
 
 ## Next steps
 
-1. Finish the sample agent's baseline: `uv run shipsafe eval --resume`, once the daily quota is back.
+1. Approve the sample agent's baseline (measured: all 25 cases right in all 3 runs), and commit it.
 2. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
-3. Continue stage 2: install with `pip`, then connecting agents by web address.
+3. Continue stage 2 with the research-based scores [F1] and [F2], which need no API quota.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.

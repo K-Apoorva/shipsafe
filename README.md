@@ -88,11 +88,14 @@ The reply has the answer, whether it was known, and the passages it cites.
 
 ## Test your own agent
 
-From your project's folder:
+Install ShipSafe, then run `init` from your project's folder:
 
 ```
+pip install git+https://github.com/K-Apoorva/shipsafe
 shipsafe init
 ```
+
+This installs only what ShipSafe needs, without the sample agent's packages.
 
 This creates `evals/` with a config, example test cases and an adapter to fill in, plus a GitHub workflow that gates pull requests. It never overwrites a file. Connect your agent in `evals/shipsafe_adapter.py`, write your own questions in `evals/cases.yaml`, then pass `--config evals/shipsafe.yaml` to the other commands. The adapter's contract is in `src/shipsafe/adapter.py`. The [financial query agent](https://github.com/K-Apoorva/financial-query-agent/tree/master/evals) is an example.
 
