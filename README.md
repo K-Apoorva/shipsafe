@@ -35,7 +35,7 @@ uv sync
 uv run shipsafe eval
 ```
 
-This runs the agent on every case and shows its scores and the cases it got wrong. Use `--repeats 1` for a quicker, less reliable run.
+This runs the agent on every case, three times by default, and shows its scores and the cases it got wrong. Each score is the share of runs that passed. `consistency` is stricter: the share of cases right in every run, because an agent that is right on average can still be wrong for some users ([why](docs/research.md)). Cases right in some runs only are listed. Use `--repeats 1` for a quicker, less reliable run.
 
 ## Block a worse version
 
@@ -44,7 +44,7 @@ uv run shipsafe approve   # make the last eval the baseline
 uv run shipsafe gate      # after a change: run again and compare
 ```
 
-`gate` blocks the release if a score is below its minimum or has fallen too far below the baseline, and names the cases that got worse. The limits are in `shipsafe.yaml`. Its exit code is 0 if the version passed, 1 if it was blocked and 2 if it could not be checked.
+`gate` blocks the release if a score is below its minimum or has fallen too far below the baseline, and names the cases that got worse. The limits are in `shipsafe.yaml`. Add `critical: true` to a case that must never be wrong, such as a payment amount: one failed run then blocks the release, whatever the other scores are. Consistency is compared only when both runs asked each case the same number of times. Its exit code is 0 if the version passed, 1 if it was blocked and 2 if it could not be checked.
 
 To change how the agent behaves, edit `prompt.md` or `config.yaml` in `src/report_agent/`.
 

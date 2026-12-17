@@ -5,6 +5,7 @@ This file keeps ShipSafe grounded in what is known about testing AI agents. It i
 - Before a roadmap item is built, look here and search for newer work on it.
 - Every source read is added to the table, with what it means for ShipSafe.
 - A design choice that comes from research names its source, such as [R1].
+- Pass^k here is measured over the runs made, so 3 runs give pass^3. Its value depends on the number of runs, so the gate compares it only between runs with the same number.
 
 Last updated: 17 December 2026.
 
@@ -21,13 +22,14 @@ Last updated: 17 December 2026.
 | R7 | Sclar et al., [Sensitivity to spurious features in prompt design](https://arxiv.org/abs/2310.11324), ICLR 2024 | Small formatting changes moved accuracy by up to 76 points. Sensitivity does not go away with bigger models | Test reworded questions. Report a range rather than one number |
 | R8 | Barres et al., [τ²-bench](https://arxiv.org/abs/2506.07982), Sierra, ICML 2026 | Adds a domain where the user also acts. Best agents solved 34–49%, and about 20% less when guiding a user instead of acting alone | Multi-turn conversations are a later stage. ShipSafe tests one question and one answer today |
 | R9 | Zheng et al., [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), NeurIPS 2023 | A strong AI judge agrees with people about 80% of the time, like people with each other. Biases: answer position, length, and its own model family | If ShipSafe adds AI scoring, swap answer order, keep it optional, and check the judge against people |
+| R10 | [ReliabilityBench](https://arxiv.org/abs/2601.06112), 2026, and a [LaunchDarkly post](https://launchdarkly.com/blog/measuring-agent-consistency-with-passk), November 2026 (a vendor) | pass^k as a consistency measure under production-like stress. The post argues for a gate: repeat runs, compare row by row, and let a failed critical check block, even if the average rose | Supports F1, F2 and F3 |
 
 ## Findings that change the design
 
 | # | Finding | Sources | Status |
 |---|---|---|---|
-| F1 | An average hides an agent that is sometimes wrong. A case right 2 times in 3 counts as 67% today. Add a "right every time" score (pass^k) and list flaky cases | R1, R3 | Proposed |
-| F2 | Some failures are too costly to average away. Let a case be marked `critical`, so one failure blocks | R3 | Proposed |
+| F1 | An average hides an agent that is sometimes wrong. A case right 2 times in 3 counts as 67% today. Add a "right every time" score (pass^k) and list flaky cases | R1, R3, R10 | Done: the `consistency` score |
+| F2 | Some failures are too costly to average away. Let a case be marked `critical`, so one failure blocks | R3, R10 | Done: `critical: true` |
 | F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5 | Proposed |
 | F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R6, R2 | Partly on the roadmap |
 | F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7 | Proposed |
