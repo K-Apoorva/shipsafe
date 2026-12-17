@@ -165,3 +165,16 @@ def test_restore_keeps_windows_line_endings(tmp_path):
     assert changed_files(now, target) == {"p.md": "changed", "sub/q.md": "added"}
     restore(tmp_path, now, target)
     assert (tmp_path / "p.md").read_bytes() == b"c\r\nd\r\n" and (tmp_path / "sub" / "q.md").read_text() == "q"
+
+
+def test_a_case_no_version_gets_right_is_pointed_out(project):
+    # c-3 expects "green", which the parrot never says: its expected answer is the likely mistake
+    with (project / "cases.yaml").open("a") as cases:
+        cases.write("- {id: c-3, type: answerable, question: 'C?', facts: [[green]]}\n")
+    prompt = project / "prompt.md"
+    output = shipsafe(project, "eval")[1]
+    assert "No version" not in output  # one version says nothing yet
+    prompt.write_text("red")
+    output = shipsafe(project, "eval")[1]
+    assert "No version of the 2 tested got these right, even once: c-3" in output  # not c-2: v1 got it
+    assert "c-3" in shipsafe(project, "versions")[1].split("No version")[1]

@@ -18,7 +18,7 @@ from shipsafe.evaluate import Settings, evaluate_settings, load_settings
 from shipsafe.gate import NotComparable, below_minimum, judge
 from shipsafe.stats import compare_cases, score_range
 from shipsafe.init import find_repository, ignore_reports, plan
-from shipsafe.history import Entry, Tested, find_version, load_history, record, tested_versions
+from shipsafe.history import Entry, Tested, find_version, load_history, never_right, record, tested_versions
 from shipsafe.scoring import CaseReport, Report, fingerprint
 from shipsafe.versions import Version, changed_files, diff, read_version, restore
 
@@ -149,6 +149,20 @@ def read_history(settings: Settings, folder: Path, baseline: Report | None) -> l
         raise stop(str(e))
 
 
+def warn_never_right(settings: Settings, folder: Path) -> None:
+    """Point out cases that every version got wrong: their expected answer may be the mistake."""
+    try:
+        tested = tested_versions(read_history(settings, folder, read_baseline(settings)))
+        ids, count = never_right(tested, read_cases_id(settings))
+    except typer.Exit:
+        return
+    if ids:
+        typer.echo(
+            f"\nNo version of the {count} tested got these right, even once: {', '.join(ids)}\n"
+            "Check their expected answers. A wrong answer looks just like a weak agent."
+        )
+
+
 def pick(name: str, versions: list[Tested]) -> Tested:
     try:
         return find_version(name, versions)
@@ -189,8 +203,10 @@ def eval_command(
     """Run the agent on every test case and show its scores."""
     report = report or config.parent / REPORT
     measured = run_evaluation(read_settings(config), config, repeats, report, resume, restart, only)
+    settings = read_settings(config)
     record(report.parent, Entry(report=measured, note=note))
     show_report(measured)
+    warn_never_right(settings, report.parent)
     typer.echo(f"\nFull report: {report}")
 
 
@@ -243,6 +259,7 @@ def gate(
         record(report.parent, Entry(report=measured, note=note))
         raise stop(f"{e} Run `shipsafe eval`, then `shipsafe approve`.")
     record(report.parent, Entry(report=measured, note=note, verdict=verdict))
+    warn_never_right(settings, report.parent)
 
     show_comparison(baseline, measured, "baseline", "now")
     if verdict.broken:
@@ -322,6 +339,7 @@ def versions(config: ConfigOption = CONFIG, report: ReportOption = None) -> None
         typer.echo(f"     {', '.join(scores) or 'not tested on all of the current cases'}")
     if all(item.version.id != current.id for item in tested):
         typer.echo(f"     {current.id}  The current files have not been tested. Run `shipsafe eval` or `shipsafe gate`.")
+    warn_never_right(settings, (report or config.parent / REPORT).parent)
 
 
 @app.command()

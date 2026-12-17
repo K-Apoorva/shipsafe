@@ -69,6 +69,19 @@ def tested_versions(entries: list[Entry]) -> list[Tested]:
     return list(versions.values())
 
 
+def never_right(versions: list[Tested], cases_id: str) -> tuple[list[str], int]:
+    """Cases that no tested version got right even once, and how many versions were tested.
+
+    A case every version fails may have a wrong expected answer rather than a weak agent:
+    see docs/research.md, F6. Needs at least two versions, or it says nothing.
+    """
+    runs = [run.report for tested in versions if (run := tested.best_run(cases_id))]
+    if len(runs) < 2:
+        return [], len(runs)
+    wrong = [{case.id for case in report.cases if case.times_right == 0} for report in runs]
+    return [case.id for case in runs[-1].cases if all(case.id in ids for ids in wrong)], len(runs)
+
+
 def find_version(name: str, versions: list[Tested]) -> Tested:
     """Find "v2", or the start of a version's id."""
     found = [tested for tested in versions if tested.name == name]
