@@ -49,7 +49,7 @@ flowchart LR
 | API | `/ask` serves the sample agent over HTTP |
 | GitHub Actions | Tests run on every push. A gate for pull requests is written, but has not run yet |
 
-There are 115 automated tests of ShipSafe itself. They need no API key.
+There are 120 automated tests of ShipSafe itself. They need no API key.
 
 ### The agents it has been tried on
 
@@ -69,7 +69,7 @@ There are 115 automated tests of ShipSafe itself. They need no API key.
 ## What is not proven yet
 
 - **No reliable baseline for the financial query agent.** Its scores come from asking each question once. Its full run, with three tries per question, has finished 11 of 16 cases. The sample agent's is done: 25 of 25 cases right in all 3 runs.
-- **The limits are guesses.** They should be set after measuring how much scores vary between runs.
+- **The test sets are small.** With 25 cases, only a fall of 20 points or more can be told from chance. ShipSafe now says so, but the sets need more cases, about 100 to be sure of a 5-point fall.
 - **The pull request gate has not run on GitHub.** It needs a `GROQ_API_KEY` secret and a baseline in the repository.
 - **Scoring is strict and simple.** It looks for expected words or lists. A correct answer in unexpected words can be marked wrong.
 - **History stays on one computer,** so a team can't share it yet.
@@ -102,7 +102,7 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 - [x] `shipsafe init` creates the config, example cases and GitHub workflow
 - [x] A "right every time" score, and a list of flaky cases [F1]
 - [x] Cases marked `critical`, where one failure blocks the release [F2]
-- [ ] Compare versions case by case, and show how sure the result is [F3]
+- [x] Compare versions case by case, and show how sure the result is [F3]
 - [ ] Point out cases that fail in every version, as their answers may be wrong [F6]
 - [ ] Connect an agent by web address, so it can be written in any language
 - [ ] Scoring by a second AI model, for answers that can be worded many ways
@@ -151,6 +151,6 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 
 1. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
 2. Finish the financial query agent's baseline: 5 cases left.
-3. Continue stage 2: compare versions case by case and show how sure the result is [F3], which needs no API quota.
+3. Continue stage 2: point out cases that fail in every version [F6], then connect agents by web address.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.

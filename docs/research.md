@@ -23,6 +23,7 @@ Last updated: 17 December 2026.
 | R8 | Barres et al., [τ²-bench](https://arxiv.org/abs/2506.07982), Sierra, ICML 2026 | Adds a domain where the user also acts. Best agents solved 34–49%, and about 20% less when guiding a user instead of acting alone | Multi-turn conversations are a later stage. ShipSafe tests one question and one answer today |
 | R9 | Zheng et al., [Judging LLM-as-a-Judge](https://arxiv.org/abs/2306.05685), NeurIPS 2023 | A strong AI judge agrees with people about 80% of the time, like people with each other. Biases: answer position, length, and its own model family | If ShipSafe adds AI scoring, swap answer order, keep it optional, and check the judge against people |
 | R10 | [ReliabilityBench](https://arxiv.org/abs/2601.06112), 2026, and a [LaunchDarkly post](https://launchdarkly.com/blog/measuring-agent-consistency-with-passk), November 2026 (a vendor) | pass^k as a consistency measure under production-like stress. The post argues for a gate: repeat runs, compare row by row, and let a failed critical check block, even if the average rose | Supports F1, F2 and F3 |
+| R11 | [evalstats: statistics for small-sample AI evaluation](https://arxiv.org/abs/2609.35815) and [evalci](https://arxiv.org/abs/2607.04429), 2026 preprints | For 15–100 questions: Wilson intervals for one rate, and the exact McNemar test (a binomial test on the questions that changed) to compare two models | The methods used for F3. Preprints, so to be rechecked when reviewed |
 
 ## Findings that change the design
 
@@ -30,7 +31,7 @@ Last updated: 17 December 2026.
 |---|---|---|---|
 | F1 | An average hides an agent that is sometimes wrong. A case right 2 times in 3 counts as 67% today. Add a "right every time" score (pass^k) and list flaky cases | R1, R3, R10 | Done: the `consistency` score |
 | F2 | Some failures are too costly to average away. Let a case be marked `critical`, so one failure blocks | R3, R10 | Done: `critical: true` |
-| F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5 | Proposed |
+| F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5, R11 | Done: a likely range beside each score (Wilson, counting cases, not runs), and an exact McNemar test on the cases that changed. The gate still blocks on its limits, and reports whether the change could be chance |
 | F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R6, R2 | Partly on the roadmap |
 | F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7 | Proposed |
 | F6 | Answer keys can be wrong: about half of τ-bench's airline tasks had errors (Cuadron et al., cited in R3). A case that fails in every version is probably a wrong case | R1, R3 | Proposed |
@@ -51,7 +52,8 @@ What to check next: whether any of them repeat each case and score consistency, 
 
 ## Open questions
 
-- How many cases does an agent need before the gate can tell a real 5-point drop from noise? (R4: power analysis)
+- How many cases does an agent need before the gate can tell a real 5-point drop from noise? Answered for the simplest case: 5 cases must get worse with none better, so a 5-point fall needs about 100 cases. Should `shipsafe init` and the setup guide say so?
+- Should the gate be able to pass a fall that could be chance? Today it blocks on the limits whatever the chance, which is the safe choice.
 - Is pass^k the right consistency score for a gate, or the per-case consistency in R3?
 - How to make reworded questions without paying for them on every run?
 

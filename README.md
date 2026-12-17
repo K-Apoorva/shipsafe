@@ -35,7 +35,7 @@ uv sync
 uv run shipsafe eval
 ```
 
-This runs the agent on every case, three times by default, and shows its scores and the cases it got wrong. Each score is the share of runs that passed. `consistency` is stricter: the share of cases right in every run, because an agent that is right on average can still be wrong for some users ([why](docs/research.md)). Cases right in some runs only are listed. Use `--repeats 1` for a quicker, less reliable run.
+This runs the agent on every case, three times by default, and shows its scores and the cases it got wrong. Each score is the share of runs that passed. `consistency` is stricter: the share of cases right in every run, because an agent that is right on average can still be wrong for some users ([why](docs/research.md)). Cases right in some runs only are listed. Beside each score is its likely range: test sets are small, so 25 of 25 right only shows the true rate is probably above 87%. Use `--repeats 1` for a quicker, less reliable run.
 
 ## Block a worse version
 
@@ -44,7 +44,9 @@ uv run shipsafe approve   # make the last eval the baseline
 uv run shipsafe gate      # after a change: run again and compare
 ```
 
-`gate` blocks the release if a score is below its minimum or has fallen too far below the baseline, and names the cases that got worse. The limits are in `shipsafe.yaml`. Add `critical: true` to a case that must never be wrong, such as a payment amount: one failed run then blocks the release, whatever the other scores are. Consistency is compared only when both runs asked each case the same number of times. Its exit code is 0 if the version passed, 1 if it was blocked and 2 if it could not be checked.
+`gate` blocks the release if a score is below its minimum or has fallen too far below the baseline, and names the cases that got worse. The limits are in `shipsafe.yaml`. Add `critical: true` to a case that must never be wrong, such as a payment amount: one failed run then blocks the release, whatever the other scores are. Consistency is compared only when both runs asked each case the same number of times.
+
+`gate` and `compare` also count the cases that got worse and better, and say whether that could be chance. With 25 cases, only a fall of 20 points or more can be told from chance, so a blocked version may only be unlucky, and a small real fall can pass. More cases make the gate surer. The gate still blocks on the limits: it would rather stop a good version than release a bad one. Its exit code is 0 if the version passed, 1 if it was blocked and 2 if it could not be checked.
 
 To change how the agent behaves, edit `prompt.md` or `config.yaml` in `src/report_agent/`.
 
@@ -118,6 +120,7 @@ uv run pytest
 | `src/shipsafe/scoring.py` | What each score means |
 | `src/report_agent/` | The sample agent, its documents and its test cases, about three made-up companies |
 | `src/shipsafe/gate.py` | The rules for blocking a release |
+| `src/shipsafe/stats.py` | How sure a result is: likely ranges, and whether a change could be chance |
 | `src/shipsafe/init.py`, `src/shipsafe/templates/` | What `shipsafe init` creates |
 | `src/shipsafe/versions.py` | What a version is, and how to bring one back |
 | `src/shipsafe/history.py` | Keeps finished runs |
