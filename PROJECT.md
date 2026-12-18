@@ -49,7 +49,7 @@ flowchart LR
 | API | `/ask` serves the sample agent over HTTP |
 | GitHub Actions | Tests run on every push. A gate for pull requests is written, but has not run yet |
 
-There are 121 automated tests of ShipSafe itself. They need no API key.
+There are 133 automated tests of ShipSafe itself. They need no API key.
 
 ### The agents it has been tried on
 
@@ -73,7 +73,7 @@ There are 121 automated tests of ShipSafe itself. They need no API key.
 - **The pull request gate has not run on GitHub.** It needs a `GROQ_API_KEY` secret and a baseline in the repository.
 - **Scoring is strict and simple.** It looks for expected words or lists. A correct answer in unexpected words can be marked wrong.
 - **History stays on one computer,** so a team can't share it yet.
-- **A model chosen by an environment variable is not part of a version.**
+- **The financial query agent's version does not record its model yet.** ShipSafe can now do this with `environment: [MODEL]`. It will be added once that agent's baseline is finished, because adding it now would discard the saved run.
 
 The free Groq plan is the main limit on speed: 100 requests a day for each model. A full run of the sample agent takes about 75.
 
@@ -104,9 +104,9 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 - [x] Cases marked `critical`, where one failure blocks the release [F2]
 - [x] Compare versions case by case, and show how sure the result is [F3]
 - [x] Point out cases that fail in every version, as their answers may be wrong [F6]
-- [ ] Connect an agent by web address, so it can be written in any language
+- [x] Connect an agent by web address, so it can be written in any language. ShipSafe can also start and stop it, such as with Docker
 - [ ] Scoring by a second AI model, for answers that can be worded many ways
-- [ ] Include the model name in the version when it comes from the environment [F4]
+- [x] Include the model name in the version when it comes from the environment [F4]
 - [ ] Re-run on a schedule with no code change, to catch a model changing under the same name [F4]
 - [ ] Other wordings of a question, to test that rewording does not change the answer [F5]
 - [ ] A setup guide, tried by someone who has not seen the project
@@ -151,6 +151,6 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 
 1. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
 2. Finish the financial query agent's baseline: 5 cases left.
-3. Continue stage 2: connect agents by web address.
+3. Continue stage 2: a setup guide, tried by someone who has not seen the project.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.

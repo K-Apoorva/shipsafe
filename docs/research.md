@@ -7,7 +7,7 @@ This file keeps ShipSafe grounded in what is known about testing AI agents. It i
 - A design choice that comes from research names its source, such as [R1].
 - Pass^k here is measured over the runs made, so 3 runs give pass^3. Its value depends on the number of runs, so the gate compares it only between runs with the same number.
 
-Last updated: 17 December 2026.
+Last updated: 18 December 2026.
 
 ## Sources
 
@@ -25,6 +25,8 @@ Last updated: 17 December 2026.
 | R10 | [ReliabilityBench](https://arxiv.org/abs/2601.06112), 2026, and a [LaunchDarkly post](https://launchdarkly.com/blog/measuring-agent-consistency-with-passk), November 2026 (a vendor) | pass^k as a consistency measure under production-like stress. The post argues for a gate: repeat runs, compare row by row, and let a failed critical check block, even if the average rose | Supports F1, F2 and F3 |
 | R11 | [evalstats: statistics for small-sample AI evaluation](https://arxiv.org/abs/2609.35815) and [evalci](https://arxiv.org/abs/2607.04429), 2026 preprints | For 15–100 questions: Wilson intervals for one rate, and the exact McNemar test (a binomial test on the questions that changed) to compare two models | The methods used for F3. Preprints, so to be rechecked when reviewed |
 | R12 | Vendrow et al., [Do Large Language Model Benchmarks Test Reliability?](https://arxiv.org/abs/2502.03461), MIT, 2025 | Cleaned 15 popular benchmarks into "platinum" versions. About 5% of GSM8K's answers were wrong, and in most benchmarks over half of model failures came from wrong or unclear questions | Check the expected answer before blaming the agent. Basis of F6 |
+| R13 | [Specification and Detection of LLM Code Smells](https://arxiv.org/abs/2512.18020), 2025, and its follow-up, [a taxonomy of nine](https://arxiv.org/abs/2605.22976), 2026. Abstracts read, not the full papers | Poor habits in code that calls AI models are common: at least one in 60.5% of 200 systems, and in 73.5% of 692. Not pinning the model version is one of the habits listed | Make the model visible in the version |
+| R14 | FINOS AI Governance Framework, [Foundation Model Versioning](https://air-governance-framework.finos.org/risks/ri-5_foundation-model-versioning.html) (guidance from the finance industry) | Lists silent model updates as a risk: without version control, they undermine testing and trust. Pinning helps, but answers still vary | Record the model, and also re-run on a schedule, since a name does not show a silent update |
 
 ## Findings that change the design
 
@@ -33,11 +35,20 @@ Last updated: 17 December 2026.
 | F1 | An average hides an agent that is sometimes wrong. A case right 2 times in 3 counts as 67% today. Add a "right every time" score (pass^k) and list flaky cases | R1, R3, R10 | Done: the `consistency` score |
 | F2 | Some failures are too costly to average away. Let a case be marked `critical`, so one failure blocks | R3, R10 | Done: `critical: true` |
 | F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5, R11 | Done: a likely range beside each score (Wilson, counting cases, not runs), and an exact McNemar test on the cases that changed. The gate still blocks on its limits, and reports whether the change could be chance |
-| F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R6, R2 | Partly on the roadmap |
+| F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R2, R6, R13, R14 | Half done: `environment` in `shipsafe.yaml` makes settings such as `MODEL` part of a version. Scheduled runs are still to do |
 | F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7 | Proposed |
 | F6 | Answer keys can be wrong: about half of τ-bench's airline tasks had errors (Cuadron et al., cited in R3), and in most benchmarks R12 checked, more than half of failures were label errors. A case that fails in every version is probably a wrong case | R1, R3, R12 | Done: `eval`, `gate` and `versions` name cases no tested version got right, once two or more versions are tested |
 | F7 | AI judges are costly and biased. Keep rule checks as the default | R2, R9 | Followed |
 | F8 | Run each case several times, even at temperature 0 | R1, R3 | Followed: `repeats: 3` |
+
+## Design references
+
+Not research papers, but how established tools solve the same problem. Borrowed where they fit.
+
+| Id | Source | What ShipSafe took from it |
+|---|---|---|
+| D1 | [Promptfoo's HTTP provider](https://www.promptfoo.dev/docs/providers/http/) | Test any API by its address, with a body template and a path to the answer in the reply. ShipSafe uses simple paths (`data.reply`, `citations[].id`, `not known`) instead of JavaScript, so a config can't run code |
+| D2 | [Testcontainers wait strategies](https://java.testcontainers.org/features/startup_and_waits/) | Start the service, then wait for a health address before testing. ShipSafe also stops what it started, even after an error |
 
 ## Other tools
 

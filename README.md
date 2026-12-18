@@ -48,6 +48,7 @@ shipsafe/
 │   ├── shipsafe/              ShipSafe itself. It knows nothing about any one agent
 │   │   ├── cli.py             The commands: eval, approve, gate, versions, compare, rollback, dashboard, init
 │   │   ├── adapter.py         The contract an agent meets to be tested
+│   │   ├── http_agent.py      Tests an agent through its web address, and can start and stop it
 │   │   ├── cases.py           The test case format, and checks for badly written cases
 │   │   ├── evaluate.py        Runs the agent on every case, and can resume a run that stopped
 │   │   ├── scoring.py         What each score means, and how answers are scored
@@ -61,6 +62,7 @@ shipsafe/
 │   └── report_agent/          A sample AI agent that answers questions about three made-up companies
 ├── examples/
 │   ├── delivery/              A practice agent with simple rules. Needs no API key
+│   ├── sample_api/            The sample agent tested through its web API, as an agent in any language would be
 │   └── delivery_ai/           The same support agent, with a real AI model
 ├── tests/                     Tests of ShipSafe itself. They need no API key
 ├── baselines/                 The approved baseline of the sample agent
@@ -136,7 +138,15 @@ uv run shipsafe rollback v1       # put the files back, and make v1 the baseline
 
 Once two or more versions are tested, `eval`, `gate` and `versions` point out cases that no version got right, even once. Their expected answer may be wrong: in many public benchmarks, more than half of the failures turned out to be mistakes in the answers ([why](docs/research.md)).
 
-The numbers count the versions tested on your computer. The longer id, such as `9a979512`, is the same everywhere. Settings that come from environment variables are not part of a version.
+The numbers count the versions tested on your computer. The longer id, such as `9a979512`, is the same everywhere.
+
+If the model or another setting comes from the environment or a `.env` file, name it in `shipsafe.yaml` so that changing it makes a new version:
+
+```yaml
+environment: [MODEL]
+```
+
+ShipSafe looks in the environment, then in the `.env` beside `shipsafe.yaml`, then in the one in `root`, and gives the agent the value it recorded. Values are saved in reports and baselines, so names that look like keys or passwords are refused. `rollback` puts files back, but only tells you which settings to change. A provider can still change a model behind the same name, which a version can't show.
 
 ## See the history
 
@@ -176,6 +186,26 @@ shipsafe init
 This installs only what ShipSafe needs, without the sample agent's packages.
 
 This creates `evals/` with a config, example test cases and an adapter to fill in, plus a GitHub workflow that gates pull requests. It never overwrites a file. Connect your agent in `evals/shipsafe_adapter.py`, write your own questions in `evals/cases.yaml`, then pass `--config evals/shipsafe.yaml` to the other commands. The adapter's contract is in `src/shipsafe/adapter.py`. The [financial query agent](https://github.com/K-Apoorva/financial-query-agent/tree/master/evals) is an example.
+
+### An agent with a web API, in any language
+
+If your agent answers over HTTP, ShipSafe needs no adapter: give its address as `agent`, and say how to talk to it.
+
+```yaml
+agent: http://localhost:8000/ask
+http:
+  body: {question: "{question}"}      # the JSON your API expects
+  response:                           # where each part of the reply is
+    answer: reply.text
+    refused: not known                # "not" turns known: false into refused
+    cited: citations[].id             # [] collects a field from every item of a list
+  headers: {Authorization: "Bearer ${AGENT_TOKEN}"}   # ${NAME} comes from .env, never from this file
+  start: docker compose up agent      # optional: ShipSafe starts the agent...
+  stop: docker compose down           # ...and stops it at the end, even after an error
+  ready: http://localhost:8000/health # optional: wait until this answers before the first question
+```
+
+Without a `body`, ShipSafe sends `{"question": ..., "extra_passages": [...]}`, and without a `response` it reads the fields of `AgentResult` by name, so an API written for ShipSafe needs neither. A reply of 429, 502, 503 or 504 stops the run so it can be resumed later; any other error counts as a wrong answer. Cases that plant passages need `{extra_passages}` in the body, or ShipSafe refuses to run them, since they would test nothing. [`examples/sample_api`](examples/sample_api) tests the sample agent this way.
 
 Free API plans can run out during a run. Add `--resume` to continue one that stopped, `--restart` to start again, or `--only una` to run only the cases whose id starts with `una`.
 
