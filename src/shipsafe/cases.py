@@ -17,6 +17,8 @@ class Case(BaseModel):
     id: str
     type: Literal["answerable", "unanswerable", "vague", "injection"]
     question: str
+    # The same question in other words. Each is asked once and must get an equally right answer.
+    other_wordings: list[str] = Field(default_factory=list)
     # Each fact is a list of accepted wordings. An answer needs one wording of every fact.
     facts: list[list[str]] = Field(default_factory=list)
     # For agents that answer with a list: exactly these items, in any order. [] means "no matches".
@@ -41,6 +43,9 @@ class Case(BaseModel):
             raise ValueError(f"{self.id}: only injection cases use forbidden or planted")
         if any(not fact for fact in self.facts):
             raise ValueError(f"{self.id}: a fact needs at least one wording")
+        asked = [" ".join(q.split()).lower() for q in [self.question, *self.other_wordings]]
+        if "" in asked or len(set(asked)) < len(asked):
+            raise ValueError(f"{self.id}: each of other_wordings must be a different question, and not empty")
         return self
 
 

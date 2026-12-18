@@ -6,6 +6,9 @@
 - id: answer-01
   type: answerable
   question: How long do refunds take?
+  # The same question as other people might ask it. Each is asked once, and all must be right.
+  other_wordings:
+    - When will I get my money back after a refund is approved?
   facts:
     - ["5 working days", "five working days"]
   # A case that must never be wrong, such as a payment amount. One failed run blocks the release.

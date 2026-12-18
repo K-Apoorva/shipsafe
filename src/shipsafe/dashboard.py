@@ -90,15 +90,15 @@ def lowest_allowed(name: str, settings: Settings, baseline: Report | None) -> fl
 
 
 def failed_case(case: CaseReport) -> dict | None:
-    failed = {name: case.rate(name) for name in case.runs[0].scores if case.rate(name) < 1}
+    failed = {name: passed for name in case.score_names if not all(passed := case.passes(name))}
     if not failed:
         return None
-    run = next(run for run in case.runs if not all(run.scores.values()))
-    total = len(case.runs)
+    question, run = case.failures[0]
     return {
         "id": case.id,
         "question": case.question,
-        "failed": [f"{label(name)}: right in {round(rate * total)} of {total}" for name, rate in failed.items()],
+        "failed": [f"{label(name)}: right in {sum(passed)} of {len(passed)}" for name, passed in failed.items()],
+        "asked_as": question if question != case.question else "",
         "answer": run.result.answer,
         "note": run.note,
     }

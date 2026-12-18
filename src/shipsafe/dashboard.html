@@ -119,6 +119,7 @@ pre span { display: inline-block; min-width: 100%; }
 <dl>
 <dt>Case</dt><dd>{{ case.id }}</dd>
 <dt>Failed</dt><dd>{{ case.failed | join("\n") }}</dd>
+{% if case.asked_as %}<dt>Asked as</dt><dd>{{ case.asked_as }}</dd>{% endif %}
 <dt>Answered</dt><dd>{{ case.answer or "Nothing" }}</dd>
 {% if case.note %}<dt>List</dt><dd>{{ case.note }}</dd>{% endif %}
 </dl>

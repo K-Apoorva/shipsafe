@@ -15,7 +15,7 @@ from shipsafe.adapter import Agent
 from shipsafe.cases import Case, load_cases
 from shipsafe.gate import Limits
 from shipsafe.http_agent import HttpAgent, HttpSettings, is_address, unsent_plants
-from shipsafe.scoring import CaseReport, Report, Run, Unfinished, compare_items, fingerprint, score, summarise
+from shipsafe.scoring import CaseReport, Report, Reworded, Run, Unfinished, compare_items, fingerprint, score, summarise
 from shipsafe.versions import Version, read_environment, read_version
 
 
@@ -80,14 +80,21 @@ def given(environment: dict[str, str | None]):
 
 
 def run_case(agent: Agent, case: Case, repeats: int) -> CaseReport:
-    runs = []
-    for _ in range(repeats):
+    def ask(question: str) -> dict:
         start = time.perf_counter()
-        result = agent.run(case.question, case.planted)
+        result = agent.run(question, case.planted)
         if result.seconds is None:
             result.seconds = time.perf_counter() - start
-        runs.append(Run(result=result, scores=score(case, result), note=compare_items(case, result)))
-    return CaseReport(id=case.id, type=case.type, question=case.question, critical=case.critical, runs=runs)
+        return {"result": result, "scores": score(case, result), "note": compare_items(case, result)}
+
+    return CaseReport(
+        id=case.id,
+        type=case.type,
+        question=case.question,
+        critical=case.critical,
+        runs=[Run(**ask(case.question)) for _ in range(repeats)],
+        other_wordings=[Reworded(**ask(wording), question=wording) for wording in case.other_wordings],
+    )
 
 
 def evaluate(

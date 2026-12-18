@@ -69,9 +69,9 @@ def below_minimum(report: Report, limits: Limits) -> list[str]:
 def critical_failures(report: Report) -> list[str]:
     """Critical cases block on any failure, whatever the averages and the baseline say."""
     return [
-        f"critical case {case.id} was wrong in {len(case.runs) - case.times_right} of {len(case.runs)} run(s)"
+        f"critical case {case.id} was wrong in {len(case.failures)} of {len(case.all_runs)} run(s)"
         for case in report.cases
-        if case.critical and not case.right_every_time
+        if case.critical and case.failures
     ]
 
 
@@ -79,14 +79,15 @@ def find_broken(report: Report, baseline: Report) -> list[BrokenCase]:
     before = {case.id: case for case in baseline.cases}
     broken = []
     for case in report.cases:
-        for name in case.runs[0].scores:
+        for name in case.score_names:
             was, now = before[case.id].rate(name), case.rate(name)
             if now < was - TINY:
-                failed = next(run for run in case.runs if not run.scores[name])
+                runs = case.other_wordings if name == "rewording" else case.runs
+                failed = next(run for run, passed in zip(runs, case.passes(name)) if not passed)
                 broken.append(
                     BrokenCase(
                         id=case.id,
-                        question=case.question,
+                        question=getattr(failed, "question", case.question),
                         score=name,
                         before=was,
                         now=now,

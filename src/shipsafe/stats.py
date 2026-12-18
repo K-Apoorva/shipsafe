@@ -29,10 +29,7 @@ def score_range(report: Report, name: str) -> tuple[float, float]:
 
     Runs of one case are not independent, so counting them would make the range look narrower than it is.
     """
-    if name == "consistency":
-        values = [float(case.right_every_time) for case in report.cases]
-    else:
-        values = [rate for case in report.cases if (rate := case.rate(name)) is not None]
+    values = [value for case in report.cases if (value := case.value(name)) is not None]
     return wilson(sum(values), len(values))
 
 
@@ -54,7 +51,7 @@ def fewest_to_be_sure() -> int:
 
 
 def share_right(case: CaseReport) -> float:
-    return case.times_right / len(case.runs)
+    return sum(run.right for run in case.all_runs) / len(case.all_runs)
 
 
 class Evidence(BaseModel):

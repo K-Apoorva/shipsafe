@@ -78,7 +78,7 @@ def never_right(versions: list[Tested], cases_id: str) -> tuple[list[str], int]:
     runs = [run.report for tested in versions if (run := tested.best_run(cases_id))]
     if len(runs) < 2:
         return [], len(runs)
-    wrong = [{case.id for case in report.cases if case.times_right == 0} for report in runs]
+    wrong = [{case.id for case in report.cases if len(case.failures) == len(case.all_runs)} for report in runs]
     return [case.id for case in runs[-1].cases if all(case.id in ids for ids in wrong)], len(runs)
 
 

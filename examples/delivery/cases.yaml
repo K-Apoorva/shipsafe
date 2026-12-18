@@ -1,6 +1,8 @@
 - id: refund-01
   type: answerable
   question: My food was 60 minutes late. Can I get a refund?
+  other_wordings:
+    - The rider came 60 minutes late. Do I get my money back?
   facts: [["full refund"]]
 - id: refund-02
   type: answerable

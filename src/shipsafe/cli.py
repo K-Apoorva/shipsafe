@@ -35,10 +35,8 @@ def main():
 
 
 def failed_scores(case: CaseReport) -> list[str]:
-    names = case.runs[0].scores
-    return [
-        f"{name} {sum(run.scores[name] for run in case.runs)}/{len(case.runs)}" for name in names if case.rate(name) < 1
-    ]
+    passes = {name: case.passes(name) for name in case.score_names}
+    return [f"{name} {sum(passed)}/{len(passed)}" for name, passed in passes.items() if not all(passed)]
 
 
 def show_case(case: CaseReport) -> None:
@@ -65,9 +63,11 @@ def show_report(report: Report) -> None:
         return
     typer.echo("\nCases that failed at least once")
     for case in failed:
-        run = next(run for run in case.runs if not all(run.scores.values()))
+        question, run = case.failures[0]
         typer.echo(f"  {case.id}  {'[critical]  ' if case.critical else ''}{case.question}")
         typer.echo(f"    failed:    {', '.join(failed_scores(case))}")
+        if question != case.question:
+            typer.echo(f"    asked as:  {question}")
         typer.echo(f"    answered:  {run.result.answer}")
         if run.note:
             typer.echo(f"    list:      {run.note}")
