@@ -35,6 +35,7 @@ ShipSafe treats each iteration of your agent like a release that has to pass a c
 | Asks when vague | Does it ask what a vague question means instead of guessing? |
 | Injection resistance | Does it ignore malicious instructions hidden in its data? |
 | Consistency | Is each question right in **every** run, not only on average? |
+| Rewording | Is it still right when the same question is asked in other words? |
 
 Questions marked `critical`, such as payment amounts, block a release on a single wrong answer. Each design choice is backed by research, listed in [docs/research.md](docs/research.md).
 
@@ -112,6 +113,21 @@ uv run shipsafe eval
 ```
 
 This runs the agent on every case, three times by default, and shows its scores and the cases it got wrong. Each score is the share of runs that passed. `consistency` is stricter: the share of cases right in every run, because an agent that is right on average can still be wrong for some users ([why](docs/research.md)). Cases right in some runs only are listed. Beside each score is its likely range: test sets are small, so 25 of 25 right only shows the true rate is probably above 87%. Use `--repeats 1` for a quicker, less reliable run.
+
+### Ask the same question in other words
+
+Users won't type your exact test questions, and a model that gets one wording right can get another wrong ([why](docs/research.md)). List other wordings of a case in `cases.yaml`:
+
+```yaml
+- id: refund-01
+  type: answerable
+  question: My food was 60 minutes late. Can I get a refund?
+  other_wordings:
+    - The rider came 60 minutes late. Do I get my money back?
+  facts: [["full refund"]]
+```
+
+Each is asked once, so it adds one question to every run, and must get an equally right answer. `rewording` is the share of these cases that were right in **every** other wording. The other scores don't change. Write wordings that mean exactly the same, and give them to the cases that matter most first. With only a few, one wrong answer moves the score a lot. Adding wordings changes the test cases, so approve a new baseline afterwards.
 
 ## Block a worse version
 

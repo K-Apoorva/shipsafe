@@ -7,7 +7,7 @@ This file keeps ShipSafe grounded in what is known about testing AI agents. It i
 - A design choice that comes from research names its source, such as [R1].
 - Pass^k here is measured over the runs made, so 3 runs give pass^3. Its value depends on the number of runs, so the gate compares it only between runs with the same number.
 
-Last updated: 18 December 2026.
+Last updated: 19 December 2026.
 
 ## Sources
 
@@ -27,6 +27,9 @@ Last updated: 18 December 2026.
 | R12 | Vendrow et al., [Do Large Language Model Benchmarks Test Reliability?](https://arxiv.org/abs/2502.03461), MIT, 2025 | Cleaned 15 popular benchmarks into "platinum" versions. About 5% of GSM8K's answers were wrong, and in most benchmarks over half of model failures came from wrong or unclear questions | Check the expected answer before blaming the agent. Basis of F6 |
 | R13 | [Specification and Detection of LLM Code Smells](https://arxiv.org/abs/2512.18020), 2025, and its follow-up, [a taxonomy of nine](https://arxiv.org/abs/2605.22976), 2026. Abstracts read, not the full papers | Poor habits in code that calls AI models are common: at least one in 60.5% of 200 systems, and in 73.5% of 692. Not pinning the model version is one of the habits listed | Make the model visible in the version |
 | R14 | FINOS AI Governance Framework, [Foundation Model Versioning](https://air-governance-framework.finos.org/risks/ri-5_foundation-model-versioning.html) (guidance from the finance industry) | Lists silent model updates as a risk: without version control, they undermine testing and trust. Pinning helps, but answers still vary | Record the model, and also re-run on a schedule, since a name does not show a silent update |
+| R15 | Cao et al., [On the Worst Prompt Performance of LLMs](https://arxiv.org/abs/2406.10248), 2024. Abstract read | Ten wordings of each real user question. Up to 45 points between a model's best and worst wording. No way was found to tell in advance which wording is worst | Judge a case by its worst wording, not the average. Wordings have to be tried, not guessed |
+| R16 | Lunardi et al., [On Robustness and Reliability of Benchmark-Based Evaluation](https://arxiv.org/abs/2509.04013), 2025. Abstract read | 34 models on six benchmarks: scores fall significantly when questions are reworded, though the ranking of models stays about the same | A score from one wording is probably too high |
+| R17 | Faghih et al., [Same Question, Different Answers](https://arxiv.org/abs/2607.22554), 2026 preprint. Abstract read | 13 models on four benchmarks. Average accuracy barely moves across wordings, but over 23% of questions can switch between right and wrong | An average hides this, so score it case by case and separately from correctness |
 
 ## Findings that change the design
 
@@ -36,7 +39,7 @@ Last updated: 18 December 2026.
 | F2 | Some failures are too costly to average away. Let a case be marked `critical`, so one failure blocks | R3, R10 | Done: `critical: true` |
 | F3 | Small test sets are noisy. Compare versions case by case, and show how sure the result is | R4, R5, R11 | Done: a likely range beside each score (Wilson, counting cases, not runs), and an exact McNemar test on the cases that changed. The gate still blocks on its limits, and reports whether the change could be chance |
 | F4 | Models change under the same name. Re-run on a schedule, and record the model in the version | R2, R6, R13, R14 | Half done: `environment` in `shipsafe.yaml` makes settings such as `MODEL` part of a version. Scheduled runs are still to do |
-| F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7 | Proposed |
+| F5 | Agents break on reworded questions. Let a case list other wordings of its question | R3, R7, R15, R16, R17 | Done: `other_wordings`, and a `rewording` score that counts a case only if every other wording is right (R15). Each is asked once, so a single failure can also be chance |
 | F6 | Answer keys can be wrong: about half of τ-bench's airline tasks had errors (Cuadron et al., cited in R3), and in most benchmarks R12 checked, more than half of failures were label errors. A case that fails in every version is probably a wrong case | R1, R3, R12 | Done: `eval`, `gate` and `versions` name cases no tested version got right, once two or more versions are tested |
 | F7 | AI judges are costly and biased. Keep rule checks as the default | R2, R9 | Followed |
 | F8 | Run each case several times, even at temperature 0 | R1, R3 | Followed: `repeats: 3` |
@@ -67,7 +70,7 @@ What to check next: whether any of them repeat each case and score consistency, 
 - How many cases does an agent need before the gate can tell a real 5-point drop from noise? Answered for the simplest case: 5 cases must get worse with none better, so a 5-point fall needs about 100 cases. Should `shipsafe init` and the setup guide say so?
 - Should the gate be able to pass a fall that could be chance? Today it blocks on the limits whatever the chance, which is the safe choice.
 - Is pass^k the right consistency score for a gate, or the per-case consistency in R3?
-- How to make reworded questions without paying for them on every run?
+- How to make reworded questions without paying for them on every run? Partly answered: people write them once in `cases.yaml`, so no model is paid to make them, but each still costs one question per run. Should ShipSafe suggest wordings for a person to check?
 
 ## To read
 

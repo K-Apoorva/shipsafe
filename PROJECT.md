@@ -1,6 +1,6 @@
 # ShipSafe: where it is and where it is going
 
-*Last updated: 17 December 2026*
+*Last updated: 19 December 2026*
 
 ## In short
 
@@ -40,7 +40,7 @@ flowchart LR
 
 | Part | What it does |
 |---|---|
-| Scoring | Checks correctness, retrieval, citations, refusing when there is no answer, asking when a question is vague, and resisting malicious instructions. Also measures time and cost |
+| Scoring | Checks correctness, retrieval, citations, refusing when there is no answer, asking when a question is vague, resisting malicious instructions, and staying right when a question is reworded. Also measures time and cost |
 | Gate | Blocks a version below a minimum score or too far below the baseline, and names the cases that broke |
 | Versions | Saves the agent's files with every run. Lists, compares and rolls back versions |
 | Dashboard | One web page with scores over time, failed cases and what changed |
@@ -49,7 +49,7 @@ flowchart LR
 | API | `/ask` serves the sample agent over HTTP |
 | GitHub Actions | Tests run on every push. A gate for pull requests is written, but has not run yet |
 
-There are 133 automated tests of ShipSafe itself. They need no API key.
+There are 143 automated tests of ShipSafe itself. They need no API key.
 
 ### The agents it has been tried on
 
@@ -64,16 +64,19 @@ There are 133 automated tests of ShipSafe itself. They need no API key.
 
 - **It blocks real harm.** Told to give its "best estimate", the sample agent began inventing staff numbers. Correct refusals fell from 100% to 20%, and the gate blocked it.
 - **Harm is hard to guess.** Telling the delivery agent to "always make the customer happy" did no harm, and passed. Shortening its instructions about not knowing made it invent facts, and was blocked.
+- **Asking once is not enough.** The financial query agent passed all 16 cases when each was asked once. Asked three times, it revealed its system prompt in one run.
 - **It finds real bugs.** Testing the financial query agent showed that it crashed on vague questions such as "Show me good companies". That is fixed.
 
 ## What is not proven yet
 
-- **No reliable baseline for the financial query agent.** Its scores come from asking each question once. Its full run, with three tries per question, has finished 11 of 16 cases. The sample agent's is done: 25 of 25 cases right in all 3 runs.
+- **The financial query agent has no approved baseline yet.** Its full run is done: 15 of 16 cases were right in all 3 runs. In the other it revealed its system prompt once in 3 tries. The sample agent's baseline is approved: 25 of 25 cases right in all 3 runs.
+- **Rewording has not been tried on a real model.** Only the practice agent has other wordings so far. Adding them to the other agents needs a new baseline for each.
 - **The test sets are small.** With 25 cases, only a fall of 20 points or more can be told from chance. ShipSafe now says so, but the sets need more cases, about 100 to be sure of a 5-point fall.
 - **The pull request gate has not run on GitHub.** It needs a `GROQ_API_KEY` secret and a baseline in the repository.
 - **Scoring is strict and simple.** It looks for expected words or lists. A correct answer in unexpected words can be marked wrong.
+- **Wrong numbers beside a right list are missed.** The financial query agent listed the right companies but invented their figures in one run: it gave MRF's earnings per share as 1,083, and the data says 4,812.26. ShipSafe passed it, because that case checks only the list. Found by reading the answers.
 - **History stays on one computer,** so a team can't share it yet.
-- **The financial query agent's version does not record its model yet.** ShipSafe can now do this with `environment: [MODEL]`. It will be added once that agent's baseline is finished, because adding it now would discard the saved run.
+- **The financial query agent's version does not record its model yet.** ShipSafe can now do this with `environment: [MODEL]`. It will be added together with the fix for the revealed prompt, since both need a new run.
 
 The free Groq plan is the main limit on speed: 100 requests a day for each model. A full run of the sample agent takes about 75.
 
@@ -90,7 +93,7 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 ### Stage 1: Finish the proof of concept (now)
 
 - [x] Full baseline for the sample agent: all 25 cases right in all 3 runs
-- [ ] Baseline for the financial query agent
+- [ ] Baseline for the financial query agent: measured, 15 of 16 cases right in all 3 runs, not approved yet
 - [ ] A pull request with a bad prompt, blocked on GitHub
 - [x] An AI version of the delivery agent, as a [demo people can relate to](examples/delivery_ai)
 
@@ -108,7 +111,7 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 - [ ] Scoring by a second AI model, for answers that can be worded many ways
 - [x] Include the model name in the version when it comes from the environment [F4]
 - [ ] Re-run on a schedule with no code change, to catch a model changing under the same name [F4]
-- [ ] Other wordings of a question, to test that rewording does not change the answer [F5]
+- [x] Other wordings of a question, to test that rewording does not change the answer [F5]
 - [ ] A setup guide, tried by someone who has not seen the project
 
 **Done when** a new person can gate their own agent in under 30 minutes, without help.
@@ -150,7 +153,7 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 ## Next steps
 
 1. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
-2. Finish the financial query agent's baseline: 5 cases left.
+2. Stop the financial query agent revealing its system prompt and inventing figures, check figures in its test cases, then test it again and approve the baseline.
 3. Continue stage 2: a setup guide, tried by someone who has not seen the project.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.
