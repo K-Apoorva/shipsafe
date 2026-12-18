@@ -7,7 +7,7 @@ from jinja2 import Environment, PackageLoader
 from shipsafe.evaluate import Settings
 from shipsafe.history import Entry, tested_versions
 from shipsafe.scoring import SCORES, CaseReport, Report
-from shipsafe.versions import changed_files, diff
+from shipsafe.versions import changed_files, changed_settings, diff
 
 # Charts show this many of the latest runs. The table shows all of them.
 CHARTED = 20
@@ -147,7 +147,7 @@ def render(settings: Settings, cases_id: str, baseline: Report | None, history: 
     # Numbered from the whole history, so that the numbers match `shipsafe versions`.
     numbers = {tested.version.id: tested.name for tested in tested_versions(history)}
     old, new = baseline and baseline.version, latest.report.version
-    changed = changed_files(old, new) if old and new else {}
+    changed = changed_files(old, new) | dict.fromkeys(changed_settings(old, new), "changed") if old and new else {}
     page = Environment(loader=PackageLoader("shipsafe", "."), autoescape=True, trim_blocks=True, lstrip_blocks=True)
     page.filters.update(label=label, percent=percent, seconds=seconds, dollars=dollars)
     return page.get_template("dashboard.html").render(

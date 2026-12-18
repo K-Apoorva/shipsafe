@@ -26,6 +26,7 @@ def test_answer_comes_with_the_cited_text(client):
     body = client.post("/ask", json={"question": "Which bank lent money to Tidemarrow?"}).json()
     assert body["known"] and "Caldry Bank" in body["answer"]
     assert body["citations"][0]["id"] == "tidemarrow-06" and "Caldry Bank" in body["citations"][0]["text"]
+    assert body["searched"][0] == "tidemarrow-06"
 
 
 def test_unknown_answer(client):

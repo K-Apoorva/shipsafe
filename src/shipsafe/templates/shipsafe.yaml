@@ -3,6 +3,16 @@
 # The function that returns your agent, as module:function. The module is looked for in this folder.
 agent: shipsafe_adapter:build
 
+# Or, for an agent with a web API, in any language: its address, and how to talk to it.
+# agent: http://localhost:8000/ask
+# http:
+#   body: {question: "{question}"}       # the JSON it expects; {question} is filled in
+#   response: {answer: reply.text}       # where the answer is in its reply
+#   headers: {Authorization: "Bearer ${AGENT_TOKEN}"}   # ${NAME} comes from .env
+#   start: docker compose up agent       # optional: ShipSafe starts it, and stops it at the end
+#   stop: docker compose down
+#   ready: http://localhost:8000/health  # optional: wait until this answers
+
 # The questions, and what a right answer must contain.
 cases: cases.yaml
 
@@ -19,6 +29,9 @@ repeats: 3
 #   - prompts/*.md
 #   - agent/*.py
 #   - config.yaml
+
+# Settings from the environment or .env that change how the agent behaves. Never list a key or password.
+# environment: [MODEL]
 
 # When to block a new version. Set these after your first runs, once you know how much scores vary.
 gate:

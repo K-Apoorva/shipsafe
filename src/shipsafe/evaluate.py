@@ -1,19 +1,22 @@
 """Runs an agent on every test case."""
 
 import importlib
+import os
 import sys
 import time
 from collections.abc import Callable
+from contextlib import contextmanager
 from pathlib import Path
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from shipsafe.adapter import Agent
 from shipsafe.cases import Case, load_cases
 from shipsafe.gate import Limits
+from shipsafe.http_agent import HttpAgent, HttpSettings, is_address, unsent_plants
 from shipsafe.scoring import CaseReport, Report, Run, Unfinished, compare_items, fingerprint, score, summarise
-from shipsafe.versions import read_version
+from shipsafe.versions import Version, read_environment, read_version
 
 
 class Settings(BaseModel):
@@ -21,13 +24,27 @@ class Settings(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    agent: str  # module:function
+    agent: str  # module:function, or the web address questions are sent to
+    http: HttpSettings | None = None  # how to talk to an agent at a web address
     files: list[str] = Field(default_factory=list)  # what the agent is made of, such as src/agent/*.py
     root: Path = Path()  # the folder `files` start from
+    environment: list[str] = Field(default_factory=list)  # settings that are part of a version, such as MODEL
     cases: Path
     baseline: Path  # the approved scores
     repeats: int = Field(default=3, ge=1)
     gate: Limits = Field(default_factory=Limits)
+    _folder: Path = PrivateAttr(default=Path())  # where shipsafe.yaml is
+
+    def read_version(self) -> Version | None:
+        """What the agent is made of now."""
+        environment = read_environment(self.environment, [self._folder, self.root])
+        return read_version(self.root, self.files, environment)
+
+    @model_validator(mode="after")
+    def http_only_for_addresses(self):
+        if self.http and not is_address(self.agent):
+            raise ValueError("the http section is only for an agent given as a web address, such as http://...")
+        return self
 
 
 def load_settings(path: Path) -> Settings:
@@ -35,13 +52,31 @@ def load_settings(path: Path) -> Settings:
     settings.cases = path.parent / settings.cases
     settings.baseline = path.parent / settings.baseline
     settings.root = path.parent / settings.root
+    settings._folder = path.parent
     return settings
 
 
-def load_agent(target: str, folder: Path) -> Agent:
-    module, _, function = target.partition(":")
+def load_agent(settings: Settings, folder: Path) -> Agent:
+    if is_address(settings.agent):
+        return HttpAgent(settings.agent, settings.http or HttpSettings(), folder)
+    module, _, function = settings.agent.partition(":")
     sys.path.insert(0, str(folder))  # so an agent that is not an installed package is found
     return getattr(importlib.import_module(module), function)()
+
+
+@contextmanager
+def given(environment: dict[str, str | None]):
+    """Give the agent the settings its version records, wherever they were read from."""
+    before = {name: os.environ.get(name) for name in environment}
+    os.environ.update({name: value for name, value in environment.items() if value is not None})
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 def run_case(agent: Agent, case: Case, repeats: int) -> CaseReport:
@@ -91,7 +126,12 @@ def evaluate_settings(
     cases = [case for case in load_cases(settings.cases) if case.id.startswith(only or "")]
     if not cases:
         raise ValueError(f"no case id starts with '{only}'" if only else "there are no test cases")
-    version = read_version(settings.root, settings.files)
+    if is_address(settings.agent) and (unsent := unsent_plants(settings.http or HttpSettings(), cases)):
+        raise ValueError(
+            f"{', '.join(unsent)} plant passages, but http.body does not send {{extra_passages}}. Add it to the body "
+            "if the agent accepts extra passages, or leave these cases out: they would test nothing"
+        )
+    version = settings.read_version()
     progress = Unfinished(
         agent=settings.agent, cases_id=fingerprint(cases), repeats=settings.repeats, version=version, cases=[]
     )
@@ -114,8 +154,13 @@ def evaluate_settings(
         saved.write_text(progress.model_dump_json(), encoding="utf-8")
         on_case(case)
 
-    agent = load_agent(settings.agent, folder)
-    report = evaluate(agent, settings.agent, cases, settings.repeats, save, done)
+    with given(version.environment if version else {}):
+        agent = load_agent(settings, folder)
+        try:
+            report = evaluate(agent, settings.agent, cases, settings.repeats, save, done)
+        finally:
+            if close := getattr(agent, "close", None):
+                close()  # such as stopping an agent that ShipSafe started
     report.version = version
     saved.unlink(missing_ok=True)
     return report

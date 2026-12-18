@@ -20,7 +20,7 @@ from shipsafe.stats import compare_cases, score_range
 from shipsafe.init import find_repository, ignore_reports, plan
 from shipsafe.history import Entry, Tested, find_version, load_history, never_right, record, tested_versions
 from shipsafe.scoring import CaseReport, Report, fingerprint
-from shipsafe.versions import Version, changed_files, diff, read_version, restore
+from shipsafe.versions import Version, changed_files, changed_settings, diff, restore
 
 app = typer.Typer(no_args_is_help=True, add_completion=False, pretty_exceptions_show_locals=False)
 
@@ -130,9 +130,9 @@ def read_baseline(settings: Settings) -> Report | None:
 
 def read_current(settings: Settings) -> Version | None:
     try:
-        return read_version(settings.root, settings.files)
+        return settings.read_version()
     except (OSError, ValueError) as e:
-        raise stop(f"Could not read the agent's files. {e}")
+        raise stop(f"Could not read the agent's version. {e}")
 
 
 def read_cases_id(settings: Settings) -> str:
@@ -362,7 +362,7 @@ def compare(
         second = pick(new, tested)
     after = second.version if second else current
     typer.echo(f"{first.name} ({first.version.id}) -> {second.name if second else 'current files'} ({after.id})\n")
-    for line in diff(first.version, after) or ["The files are the same."]:
+    for line in diff(first.version, after) or ["The files and settings are the same."]:
         typer.secho(line, fg={"+": typer.colors.GREEN, "-": typer.colors.RED}.get(line[:1]))
 
     cases_id = read_cases_id(settings)
@@ -419,6 +419,12 @@ def rollback(
         except (OSError, ValueError) as e:
             raise stop(f"Could not put the files back. {e}")
         typer.echo(f"The files are those of {target.name} again.")
+    # ShipSafe can't change these: they may be set in a terminal, in .env or on a server.
+    for name, (now, before) in changed_settings(current, target.version).items():
+        if before == "(not recorded)":
+            typer.echo(f"{name} was not recorded for {target.name}. It is still {now}.")
+        else:
+            typer.echo(f"Change {name} yourself, from {now} to {before}. Until then, this is not {target.name}.")
 
     if baseline and baseline.version and baseline.version.id == target.version.id:
         typer.echo("It was already the baseline.")

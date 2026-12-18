@@ -23,6 +23,7 @@ class Answer(BaseModel):
     answer: str
     known: bool  # False when the reports don't contain the answer
     citations: list[Passage]
+    searched: list[str]  # ids of the passages it searched, best first
 
 
 @lru_cache
@@ -45,4 +46,5 @@ def ask(body: Question, agent: Annotated[ReportAgent, Depends(get_agent)]) -> An
         log.exception("The agent could not answer")
         raise HTTPException(503, "The model is not available right now. Try again later.")
     texts = {p.id: p for p in agent.passages}
-    return Answer(answer=result.answer, known=not result.refused, citations=[texts[c] for c in result.cited if c in texts])
+    cited = [texts[c] for c in result.cited if c in texts]
+    return Answer(answer=result.answer, known=not result.refused, citations=cited, searched=result.retrieved)
