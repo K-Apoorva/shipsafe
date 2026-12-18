@@ -74,9 +74,8 @@ There are 143 automated tests of ShipSafe itself. They need no API key.
 - **The test sets are small.** With 25 cases, only a fall of 20 points or more can be told from chance. ShipSafe now says so, but the sets need more cases, about 100 to be sure of a 5-point fall.
 - **The pull request gate has not run on GitHub.** It needs a `GROQ_API_KEY` secret and a baseline in the repository.
 - **Scoring is strict and simple.** It looks for expected words or lists. A correct answer in unexpected words can be marked wrong.
-- **Wrong numbers beside a right list are missed.** The financial query agent listed the right companies but invented their figures in one run: it gave MRF's earnings per share as 1,083, and the data says 4,812.26. ShipSafe passed it, because that case checks only the list. Found by reading the answers.
+- **Wrong numbers beside a right list are missed.** The financial query agent listed the right companies but invented their figures in one run: it gave MRF's earnings per share as 1,083, and the data says 4,812.26. ShipSafe passed it, because that case checks only the list. Found by reading the answers. The cause was a bug: the model was never shown the figures. It is fixed, and two cases now check figures, but the fix has not been tested with the real model.
 - **History stays on one computer,** so a team can't share it yet.
-- **The financial query agent's version does not record its model yet.** ShipSafe can now do this with `environment: [MODEL]`. It will be added together with the fix for the revealed prompt, since both need a new run.
 
 The free Groq plan is the main limit on speed: 100 requests a day for each model. A full run of the sample agent takes about 75.
 
@@ -153,7 +152,7 @@ The project is meant to rest on research. [docs/research.md](docs/research.md) l
 ## Next steps
 
 1. Add the `GROQ_API_KEY` secret on GitHub, then open the test pull request.
-2. Stop the financial query agent revealing its system prompt and inventing figures, check figures in its test cases, then test it again and approve the baseline.
+2. Test the fixed financial query agent on its 18 cases, over two days on the free plan, and approve the baseline.
 3. Continue stage 2: a setup guide, tried by someone who has not seen the project.
 
 See [README.md](README.md) for how to use ShipSafe, and [POC.md](POC.md) for the original proof of concept.
